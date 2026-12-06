@@ -5,7 +5,7 @@ import { laneEdge, synergy } from '../ai/draftBrain'
 import { STYLE_EDGE, analyzeComp, typeMatchup, type CompProfile } from './compAnalysis'
 import { BASE, CAMPS, CAMP_FIRST, CAMP_RESPAWN, LANES, OBJ_POS, lanePos, towerPos, type Lane, type XY } from './mapGeo'
 import { createMovement } from './movement'
-import { altBuildFor, buildFor, isCore, itemName, purchases, starterFor } from './items'
+import { adaptBuild, altBuildFor, buildFor, isCore, itemName, purchases, starterFor } from './items'
 import { eccentricityOf } from './rookies'
 import { DEFAULT_SPELLS, pickAltSpells, spellText, type SpellPair } from './spells'
 import { metaFit, tierPower } from './meta'
@@ -222,7 +222,8 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
       const form = clamp(1 + rng.gauss() * sigma + (pl.form - 50) / 1000 + (cond - 60) / 600 + 0.03 * ((a.consistency - 60) / 40), 0.78 + 0.05 * ((a.consistency - 60) / 40), 1.22)
       const baseCsm = ROLE_CSM[ROLES[i]], st = pl.stats
       const csm = st && st.games >= 8 && st.csm > 0 ? clamp(0.7 * st.csm + 0.3 * baseCsm, baseCsm * 0.75, baseCsm * 1.25) : baseCsm
-      let build = buildFor(ch, ROLES[i])
+      const foes = setup[side === 'blue' ? 'red' : 'blue'].slots.map((x) => CHAMP_BY_ID[x.champId])
+      let build = adaptBuild(buildFor(ch, ROLES[i]), foes) // defensive slots follow the enemy's damage type
       // 기행: eccentric players sometimes pick an unusual (but class-appropriate) item path or summoner spells.
       // Own RNG stream so the main simulation sequence is unaffected.
       let spells: SpellPair = DEFAULT_SPELLS[ROLES[i]], quirk: string | null = null

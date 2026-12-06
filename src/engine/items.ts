@@ -57,6 +57,35 @@ export function altBuildFor(ch: Champion, role: Pos, pickIdx: number): number[] 
   return list[pickIdx % list.length]
 }
 
+/**
+ * Pros adapt the defensive slots to what the enemy deals: against an (almost) all-AD team magic resistance items turn into armor items and the boots
+ * become Plated Steelcaps; against an all-AP team the other way round. Items that give both (Jak'Sho, Zhonya, Guardian Angel) and every other item stay.
+ * Each entry lists replacements in preference order; the first one the player does not already own is taken.
+ */
+const MR_TO_ARMOR: Record<number, number[]> = {
+  6664: [3075, 3143, 3110], 4401: [3143, 3110, 3075], 2504: [3143, 3110, 3075], 3065: [3075, 3110], 3156: [6333, 3026], 3102: [3157, 3026],
+  3814: [3026, 3157], 3111: [3047], 3222: [3109, 3050],
+}
+const ARMOR_TO_MR: Record<number, number[]> = {
+  3075: [6664, 4401, 2504], 3143: [4401, 6664, 2504], 3110: [2504, 6664, 4401], 3047: [3111], 6333: [3156, 3814], 3742: [3065, 3156], 3068: [2504, 6664],
+}
+/** Share of the enemy's damage that is physical: AD champions count fully, mixed ones half. */
+export function physicalShare(enemy: Champion[]): number {
+  return enemy.length ? enemy.reduce((a, c) => a + (c.dmg === 'AD' ? 1 : c.dmg === 'MIXED' ? 0.5 : 0), 0) / enemy.length : 0.5
+}
+/** The build with its defensive items matched to the enemy comp (see above); unchanged against a mixed comp. */
+export function adaptBuild(build: number[], enemy: Champion[]): number[] {
+  const ad = physicalShare(enemy)
+  const table = ad >= 0.7 ? MR_TO_ARMOR : ad <= 0.3 ? ARMOR_TO_MR : null
+  if (!table) return build
+  const out = [...build]
+  out.forEach((id, i) => {
+    const repl = table[id]?.find((r) => ITEMS[r] && !out.includes(r))
+    if (repl !== undefined) out[i] = repl
+  })
+  return out
+}
+
 export interface Purchase { owned: number[]; partial: number | null; spent: number }
 
 /** What a player holds when he can spend `avail` gold on `build`: finished items in order, plus a component icon if saving up. */
