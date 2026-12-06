@@ -1261,6 +1261,7 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
     push({ t, type: 'nexus', side: winner, x: BASE[other(winner)][0], y: BASE[other(winner)][1], big: true, text: `${teamName(winner)}, 넥서스 파괴! 승리` })
   }
   const endT = Math.max(t, events.filter((e) => e.type === 'nexus').map((e) => e.t)[0] ?? t)
+  for (const e of events) if (e.type !== 'nexus' && e.t > endT) e.t = endT // things decided in the same tick as the winning push cannot happen after the nexus falls
   events.sort((a, b) => a.t - b.t)
   if (endT > frames[frames.length - 1].t) { t = endT; snapshot(endT) }
 

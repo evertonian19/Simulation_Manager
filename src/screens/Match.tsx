@@ -63,8 +63,8 @@ export function MatchScreen() {
   useEffect(() => {
     let last = performance.now(), raf = 0, lastUi = 0
     const loop = (now: number) => {
-      const dt = (now - last) / 1000; last = now
-      if (playing && timeRef.current < end) timeRef.current = Math.min(end, timeRef.current + dt * 10 * speed) // 1x: 1 game minute = 6 real seconds
+      const dt = Math.max(0, (now - last) / 1000); last = now // rAF timestamps can precede performance.now() taken when the effect started: a negative step pushed the clock below 0 and crashed the render
+      if (playing && timeRef.current < end) timeRef.current = Math.max(0, Math.min(end, timeRef.current + dt * 10 * speed)) // 1x: 1 game minute = 6 real seconds
       // events that just happened: show the latest important one as a banner
       let pick: GameEvent | null = null
       while (evPtr.current < r.events.length && r.events[evPtr.current].t <= timeRef.current) {
@@ -91,7 +91,7 @@ export function MatchScreen() {
   const skip = () => { timeRef.current = end; evPtr.current = r.events.length; setBanner(null) }
 
   const t = timeRef.current
-  const fi = Math.min(r.frames.length - 1, Math.floor(t / 10))
+  const fi = Math.max(0, Math.min(r.frames.length - 1, Math.floor(t / 10)))
   const f = r.frames[fi]
   const sec = Math.floor(t)
   const feed = useMemo(() => r.events.filter((e) => e.t <= t).slice(-40).reverse(), [r, sec]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -15,10 +15,28 @@ import { StandingsScreen } from './screens/Standings'
 import { CalendarScreen } from './screens/Calendar'
 import { TeamSelect } from './screens/TeamSelect'
 import { useGame } from './store/gameStore'
-import { useEffect } from 'react'
+import { Component, useEffect, type ReactNode } from 'react'
 import { audio, planningLayers } from './audio/audio'
 import { AudioToggle } from './components/AudioToggle'
 import { SHELL_SCREENS } from './store/gameStore'
+
+/** A render error used to unmount the whole tree and leave a black page; this shows the message and a way back instead. */
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) { return { error } }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div style={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', background: '#0b0f1a', color: '#e6ecff', padding: 24, textAlign: 'center' }}>
+        <div>
+          <p style={{ fontSize: 18, fontWeight: 700 }}>화면을 그리는 중 오류가 발생했습니다</p>
+          <p style={{ opacity: 0.6, margin: '8px 0 16px', fontSize: 13 }}>{this.state.error.message}</p>
+          <button style={{ padding: '8px 18px', background: '#2d56ff', borderRadius: 6, fontWeight: 700 }} onClick={() => { useGame.setState({ screen: 'dashboard', result: null, live: null }); this.setState({ error: null }) }}>대시보드로 돌아가기</button>
+        </div>
+      </div>
+    )
+  }
+}
 
 export default function App() {
   const { screen, season, live, result, wrap } = useGame()
@@ -36,7 +54,7 @@ export default function App() {
     else if (screen !== 'draft') audio.stopMusic()
   }, [screen])
   // the shell has its own audio control in the sidebar
-  return <><Screens screen={screen} season={season} live={live ?? wrap} result={result} />{!SHELL_SCREENS.includes(screen) && <AudioToggle />}</>
+  return <ErrorBoundary><Screens screen={screen} season={season} live={live ?? wrap} result={result} />{!SHELL_SCREENS.includes(screen) && <AudioToggle />}</ErrorBoundary>
 }
 
 function Screens({ screen, season, live, result }: { screen: string; season: unknown; live: unknown; result: unknown }) {

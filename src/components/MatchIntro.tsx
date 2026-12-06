@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { TEAM_BY_ID } from '../data'
 import { TeamLogo } from './Portraits'
 import '../styles/intro.css'
@@ -8,15 +8,18 @@ export const INTRO_MS = 5200
 
 /** A broadcast-style opening before the game: season title over a glowing horizon, the two teams slashing in, then shutters open onto the match. */
 export function MatchIntro({ blue, red, year, stage, game, onDone }: { blue: string; red: string; year: number; stage: string; game: number; onDone: () => void }) {
+  const done = useRef(false)
+  // the opening ends exactly once, whether by timeout, click or key
+  const finish = () => { if (done.current) return; done.current = true; onDone() }
   useEffect(() => {
-    const t = setTimeout(onDone, INTRO_MS)
-    const key = (e: KeyboardEvent) => { if (['Escape', ' ', 'Enter'].includes(e.key)) onDone() }
+    const t = setTimeout(finish, INTRO_MS)
+    const key = (e: KeyboardEvent) => { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); finish() } }
     window.addEventListener('keydown', key)
     return () => { clearTimeout(t); window.removeEventListener('keydown', key) }
-  }, [onDone])
+  }, [onDone]) // eslint-disable-line react-hooks/exhaustive-deps
   const b = TEAM_BY_ID[blue], r = TEAM_BY_ID[red]
   return (
-    <div className="mi" onClick={onDone} role="presentation">
+    <div className="mi" onClick={(e) => { e.stopPropagation(); finish() }} role="presentation">
       <div className="mi-body">
       <div className="mi-sky" />
       <div className="mi-streaks">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}</div>

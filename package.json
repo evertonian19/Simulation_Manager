@@ -33,7 +33,8 @@
     "fetch-games": "tsx scripts/data/fetch-games.ts",
     "fetch-behavior": "tsx scripts/data/behavior.ts",
     "fetch-audio": "tsx scripts/fetch-audio.ts",
-    "sync-builds": "tsx scripts/data/item-builds.ts"
+    "sync-builds": "tsx scripts/data/item-builds.ts",
+    "bug-hunt": "tsx scripts/bug-hunt.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
