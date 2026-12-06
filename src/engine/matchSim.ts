@@ -215,7 +215,7 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
       // a signature pick (mastery 85+, 20+ real games on it) plays a little above its mastery number
       const signature = ps && ps.games >= 20 && mastery >= 85 ? 0.015 : 0
       let champFit = (1 + signature) * (0.84 + 0.16 * (mastery / 100)) * posFit * tierPower(patch, ch.id) * (1 + metaFit(patch, ch) * 0.05) * (1 + record)
-      const sk = (v: number) => Math.exp((v - 78) / 150)
+      const sk = (v: number) => Math.exp((v - 78) / 270)
       // condition (0-100, 60 neutral): tired / low-morale players are weaker and less consistent
       const cond = setup.condition?.[pl.id] ?? 60
       const sigma = (0.02 + ((100 - a.consistency) / 100) * 0.22) * (1 + clamp((60 - cond) / 120, -0.2, 0.5))
