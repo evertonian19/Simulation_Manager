@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DDRAGON_VERSION, SEASON, TEAM_BY_ID } from '../data'
+import { DDRAGON_VERSION, SEASON } from '../data'
 import { CondMeter } from '../components/Condition'
-import { ChampIcon, TeamBadge } from '../components/Portraits'
+import { ChampIcon } from '../components/Portraits'
 import { GoldGraph } from '../components/GoldGraph'
+import { Scoreboard } from '../components/Scoreboard'
 import { Minimap } from '../components/Minimap'
 import { MatchIntro } from '../components/MatchIntro'
-import { DRAGON_KEY, MONSTER_ART } from '../components/monsters'
+import { DRAGON_KEY } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
 import { itemIcon, itemName } from '../engine/items'
 import type { GameEvent, MatchResult } from '../engine/matchSim'
-import { activeEvent } from '../engine/calendar'
+import { activeEvent, allSeries } from '../engine/calendar'
 import { useGame } from '../store/gameStore'
 import '../styles/draft.css'
 import '../styles/match.css'
@@ -102,22 +103,9 @@ export function MatchScreen() {
   }, [r, sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const finished = t >= end
   const lead = f.teamGold[0] - f.teamGold[1]
-
-  const objectives = (side: Side) => {
-    const n = side === 'blue' ? 0 : 1
-    const drake = drakes[side]
-    return (
-      <div className={`mh-objs ${side}`}>
-        <span className="mh-obj" title="파괴한 타워"><i>🏰</i>{f.towers[n]}</span>
-        <span className="mh-obj" title="드래곤">
-          {drake.length ? drake.map((d, i) => <img key={i} src={MONSTER_ART[d]} alt="" className="mh-mon" />) : <i className="mh-none">—</i>}
-        </span>
-        <span className="mh-obj" title="공허 유충"><img src={MONSTER_ART.grub} alt="" className="mh-mon" />{f.grubs[n]}</span>
-        <span className="mh-obj" title="전령"><img src={MONSTER_ART.herald} alt="" className="mh-mon" />{f.heralds[n]}</span>
-        <span className="mh-obj" title="바론"><img src={MONSTER_ART.baron} alt="" className="mh-mon" />{f.barons[n]}</span>
-      </div>
-    )
-  }
+  const series = season ? allSeries(season.cal).find((x) => x.id === live?.seriesId) : undefined
+  const need = Math.ceil((series?.bestOf ?? 3) / 2)
+  const seriesWins: [number, number] = [live?.games.filter((g) => g.winner === r.blueTeamId).length ?? 0, live?.games.filter((g) => g.winner === r.redTeamId).length ?? 0]
 
   const stat = (label: string, a: number | string, b: number | string) => (
     <div className="flex items-center gap-3 text-sm"><b className="w-14 text-right text-sky-300">{a}</b><span className="w-20 text-center text-xs text-zinc-500">{label}</span><b className="w-14 text-red-300">{b}</b></div>
@@ -126,22 +114,7 @@ export function MatchScreen() {
   return (
     <div className="lol mh-wrap">
       {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
-      <div className="mh-bar lol-frame">
-        <div className="mh-team blue">
-          <TeamBadge id={r.blueTeamId} size={36} />
-          <div><b>{TEAM_BY_ID[r.blueTeamId].name}</b>{objectives('blue')}</div>
-          <span className="mh-gold">{k(f.teamGold[0])}{lead > 0 && <em>+{k(lead)}</em>}</span>
-        </div>
-        <div className="mh-clock">
-          <div className="mh-score"><span className="blue">{f.teamKills[0]}</span><i>:</i><span className="red">{f.teamKills[1]}</span></div>
-          <div className="mh-time">{fmtDur(t)}</div>
-        </div>
-        <div className="mh-team red">
-          <span className="mh-gold">{k(f.teamGold[1])}{lead < 0 && <em>+{k(-lead)}</em>}</span>
-          <div className="right"><b>{TEAM_BY_ID[r.redTeamId].name}</b>{objectives('red')}</div>
-          <TeamBadge id={r.redTeamId} size={36} />
-        </div>
-      </div>
+      <Scoreboard r={r} f={f} t={t} drakes={drakes} wins={seriesWins} need={need} />
 
       <div className="mh-controls">
         <Btn kind="ghost" onClick={() => setPlaying((p) => !p)}>{playing ? '⏸ 일시정지' : '▶ 재생'}</Btn>

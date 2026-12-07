@@ -104,7 +104,7 @@ export const CONCEPT_FX: Record<Concept, ConceptFx> = {
  * Team strength multiplier from how coherent the five styles are (+-0.75%).
  */
 export function planFactor(mine: TeamPlan, _theirs: TeamPlan): number {
-  return 1 + 0.015 * (mine.coherence - 0.5) * 2 * 0.5
+  return 1 + 0.05 * (mine.coherence - 0.5) // +-2.5%: five players playing one plan are worth more than a collection of good individuals
 }
 
 export interface Tactics { styles: Record<string, Style> }

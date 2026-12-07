@@ -60,6 +60,19 @@ export function analyzeComp(champIds: string[]): CompProfile {
 }
 
 /**
+ * How well the five champions hang together as a team (0.96 .. 1.04): a comp needs a way to start fights (engage, or pick / poke instead), a frontline
+ * (peel + sustain) and a clear win condition. Missing one costs up to about 2-3%; a sharp, clear win condition is worth about +1%.
+ */
+export function compQuality(p: CompProfile): number {
+  const t = p.traits
+  const starts = clamp01((3.4 - t.engage) / 2) * (1 - 0.8 * clamp01((Math.max(t.pick, t.poke) - 4) / 3)) // no way to begin a fight
+  const front = clamp01((8 - (t.peel + t.sustain)) / 4) // nothing to stand in front or to keep carries alive
+  const clear = clamp01((Math.max(t.engage, t.pick, t.poke, t.splitPush, t.scaling) - 5.5) / 2.5) // one plan the draft is built around
+  return 1 - 0.022 * starts - 0.02 * front + 0.012 * clear
+}
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
+
+/**
  * Positive when comp type A has beaten comp type B more often than not in real LCK 2025-26 games (win rate shrunk towards 50% by 200 games, in win-rate units,
  * capped at +-0.03). Antisymmetric by construction.
  */

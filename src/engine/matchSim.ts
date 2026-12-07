@@ -2,7 +2,7 @@ import { CHAMP_BY_ID, PLAYERS, PLAYER_BY_ID, TEAM_BY_ID } from '../data'
 import type { Patch, PlayerAttrs, Pos, Side } from '../types'
 import { ROLES } from '../types'
 import { laneEdge, synergy } from '../ai/draftBrain'
-import { STYLE_EDGE, analyzeComp, typeMatchup, type CompProfile } from './compAnalysis'
+import { STYLE_EDGE, analyzeComp, compQuality, typeMatchup, type CompProfile } from './compAnalysis'
 import { BASE, CAMPS, CAMP_FIRST, CAMP_RESPAWN, LANES, OBJ_POS, lanePos, towerPos, type Lane, type XY } from './mapGeo'
 import { createMovement } from './movement'
 import { adaptBuild, altBuildFor, buildFor, isCore, itemName, purchases, starterFor } from './items'
@@ -160,10 +160,10 @@ export { fmt as formatTime }
 */
 /** Divisor of the fight / lane skill curve: larger = individual ratings decide less (+10 on every rating wins about 57% of games). */
 /** How much of a rating's distance from the league middle reaches the game (1 = all). */
-const RATING_MID = 70, RATING_SPREAD = 0.7
+const RATING_MID = 70, RATING_SPREAD = 0.46
 const SKILL_DIV = 420
 const TEMPO = {
-  blueSide: 0.05, // blue-side fight strength edge, tuned so equal teams win 55% on blue (real LCK: 53.6% of 1056 games in 2025-26, 56.5% of the 501 in 2026)
+  blueSide: 0.035, // blue-side fight strength edge, tuned so equal teams win 55% on blue (real LCK: 53.6% of 1056 games in 2025-26, 56.5% of the 501 in 2026)
   lateAt: 29, // minute at which a base attempt is neither early nor late
   goldK: 1.5, // gold lead -> fight strength (a player at +20% gold fights 30% stronger): leads carry, games snowball
   slope: 1.7, // fight win logit slope on the strength ratio
@@ -175,21 +175,21 @@ const TEMPO = {
   prEdge: 2.2, // ... per ln(gold ratio)
   prRate: 3, // wave-pressure attempts
   prGain: 3.8, // who pressures: logit gain on the gold ratio
-  cvBase: 0.8, // chance that a won fight takes a tower
+  cvBase: 0.95, // chance that a won fight takes a tower
   cvGold: 0.6, // ... per ln(gold ratio)
   cd: 20, // seconds between two structures taken by one side (sieging takes time; halved under a baron or elder buff)
   spread: 0.5, // preference for outer towers across the map before committing to a base
   deep: 0.3, // preference for the lane that is already deepest once the outer towers are gone
   ihBase: 0.62, // inhibitor break chance at an even game around 27 min
   ihGold: 2.5, // ... per ln(gold ratio)
-  ihT: 2.4, // ... how much later games raise it
+  ihT: 3.2, // ... how much later games raise it
   ihMin: 0.01, // floor of the early-game multiplier
-  nxBias: -2.1, // logit offset of the nexus assault
+  nxBias: -1.8, // logit offset of the nexus assault
   nxGold: 2.4, // ... per ln(gold ratio)
-  nxT: 4.4, // ... how much late games raise it
+  nxT: 5.8, // ... how much late games raise it
   rsK: 0.05, // ... per second of death timer above 40 s
   tgold: 1.5, // gold of a destroyed tower relative to the base amount
-  sgBase: 0.06, // siege attempts per 10 s with no push under way
+  sgBase: 0.075, // siege attempts per 10 s with no push under way
   sgGold: 3.0, // who sieges: logit gain on the gold ratio
   sgLead: 0.1, // extra siege rate per ln(gold ratio)
   tempoK: 0.03, // siege/pressure tempo per point of early-minus-late comp phase
@@ -223,7 +223,7 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
       let champFit = (1 + signature) * (0.84 + 0.16 * (mastery / 100)) * posFit * tierPower(patch, ch.id) * (1 + metaFit(patch, ch) * 0.05) * (1 + record)
       // individual fighting and laning count a little less than the team's comp and macro; macro (운영) has its own curve
       const sk = (v: number) => Math.exp((v - 78) / SKILL_DIV)
-      const skMacro = (v: number) => Math.exp((v - 78) / 340)
+      const skMacro = (v: number) => Math.exp((v - 78) / 260)
       // condition (0-100, 60 neutral): tired / low-morale players are weaker and less consistent
       const cond = setup.condition?.[pl.id] ?? 60
       const sigma = (0.02 + ((100 - a.consistency) / 100) * 0.22) * (1 + clamp((60 - cond) / 120, -0.2, 0.5))
@@ -362,9 +362,9 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
     const gf = clamp(1 + TEMPO.goldK * (p.gold / avgGold() - 1), 0.8, 1.4)
     // a good lane matchup matters while the lanes are being played (full until 14 min, gone by 20 min)
     const fade = clamp(1 - (now - 840) / 360, 0, 1)
-    let lane = kind === 'lane' ? 1 + p.laneEdge * 0.6 * fade : 1
+    let lane = kind === 'lane' ? 1 + p.laneEdge * 0.85 * fade : 1
     // the jungler never lanes, so his matchup edge shows in early skirmishes and ganks instead
-    if (kind === 'fight' && p.role === 'JGL') lane = 1 + p.laneEdge * 0.3 * clamp(1 - (now - 600) / 600, 0, 1)
+    if (kind === 'fight' && p.role === 'JGL') lane = 1 + p.laneEdge * 0.45 * clamp(1 - (now - 600) / 600, 0, 1)
     // item timing: finished core items vs the game average; early champions spike on the first items, scalers on the third
     const avgCore = parts.reduce((a, q) => a + q.core, 0) / parts.length
     const trait = p.core <= 1 ? p.early : p.core >= 3 ? p.late : p.mid
@@ -382,8 +382,10 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
     for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) sum += synergy(ids[i], ids[j])
     return [sd, clamp(sum / 10 * 0.5, -0.02, 0.02)]
   })) as Record<Side, number>
-  const dmgBalancePenalty = (s: Side, now: number) => 1 - (1 - comp[s].dmgBalance) * 0.05 * clamp(now / 1500, 0.3, 1.2)
+  const dmgBalancePenalty = (s: Side, now: number) => 1 - (1 - comp[s].dmgBalance) * 0.08 * clamp(now / 1500, 0.3, 1.2)
 
+  const compQ: Record<Side, number> = { blue: compQuality(comp.blue), red: compQuality(comp.red) }
+  const teamMacro = (s: Side) => side$(s).reduce((a, p) => a + p.macroSkill, 0) / 5
   const sitePos = (x: number, y: number): XY => [x, y]
   const jitter = (xy: XY, a = 0.02): XY => [clamp(xy[0] + rng.range(-a, a), 0.02, 0.98), clamp(xy[1] + rng.range(-a, a), 0.02, 0.98)]
 
@@ -457,11 +459,13 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
     }
     const eng = (s: Side, o: Side) => {
       const a = comp[s].traits, b = comp[o].traits
-      if (kind === 'teamfight' || kind === 'objective') return 1 + 0.006 * (a.engage - b.engage) + 0.0035 * (a.peel - b.peel) + typeMatchup(comp[s].type, comp[o].type) * 0.6
-      if (kind === 'siege') return 1 + 0.008 * (a.poke - b.poke) + 0.003 * (a.engage - b.engage)
-      return 1 + 0.008 * (a.pick - b.pick) + 0.003 * (a.burst - b.burst) // skirmish / gank (the style effects are small in real games: all styles win about half of them)
+      if (kind === 'teamfight' || kind === 'objective') return 1 + 0.0096 * (a.engage - b.engage) + 0.0056 * (a.peel - b.peel) + typeMatchup(comp[s].type, comp[o].type) * 0.9
+      if (kind === 'siege') return 1 + 0.0128 * (a.poke - b.poke) + 0.0048 * (a.engage - b.engage)
+      return 1 + 0.0128 * (a.pick - b.pick) + 0.0048 * (a.burst - b.burst) // skirmish / gank (the style effects are small in real games: all styles win about half of them)
     }
-    const strSide = (s: Side, ps: P[], o: Side) => ps.reduce((a, p) => a + strength(p, now, 'fight') * (mods?.get(p) ?? 1), 0) * buff(s, now) * eng(s, o) * STYLE_EDGE[comp[s].type] * dmgBalancePenalty(s, now) * (1 + synBonus[s]) * dayForm[s] * planFactor(plans[s], plans[o]) * (kind === 'teamfight' || kind === 'objective' ? CONCEPT_FX[plans[s].concept].fight : 1)
+    // team comp quality and the macro (setup, vision, priority) gap count fully in the big fights and about half in skirmishes
+    const big = kind === 'teamfight' || kind === 'objective' || kind === 'siege'
+    const strSide = (s: Side, ps: P[], o: Side) => ps.reduce((a, p) => a + strength(p, now, 'fight') * (mods?.get(p) ?? 1), 0) * buff(s, now) * eng(s, o) * STYLE_EDGE[comp[s].type] * dmgBalancePenalty(s, now) * (1 + synBonus[s]) * dayForm[s] * planFactor(plans[s], plans[o]) * (big ? compQ[s] : 1 + (compQ[s] - 1) * 0.5) * (teamMacro(s) / teamMacro(o)) ** (big ? 0.6 : 0.25) * (kind === 'teamfight' || kind === 'objective' ? CONCEPT_FX[plans[s].concept].fight : 1)
     const noise = (ps: P[]) => Math.exp(rng.gauss() * 0.09 * (1 + (100 - ps.reduce((a, p) => a + p.consistency, 0) / ps.length) / 120))
     const A = strSide('blue', bluePs, 'red') * noise(bluePs)
     const B = strSide('red', redPs, 'blue') * noise(redPs)
@@ -1197,7 +1201,7 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
   /** A side with the lead takes structures without a full fight (wave pressure, split push, enemy rotating late). */
   function pressure(now: number) {
     const gB = teamGold('blue'), gR = teamGold('red')
-    const att: Side = rng.chance(1 / (1 + Math.exp(-TEMPO.prGain * (Math.log(gB / gR) + 0.9 * Math.log(side$('blue').reduce((a, q) => a + q.macroSkill, 0) / side$('red').reduce((a, q) => a + q.macroSkill, 0)))))) ? 'blue' : 'red'
+    const att: Side = rng.chance(1 / (1 + Math.exp(-TEMPO.prGain * (Math.log(gB / gR) + 1.3 * Math.log(side$('blue').reduce((a, q) => a + q.macroSkill, 0) / side$('red').reduce((a, q) => a + q.macroSkill, 0)))))) ? 'blue' : 'red'
     const aA = alive(att, now)
     if (aA.length < 2) return
     const l = bestLane(att, now)
