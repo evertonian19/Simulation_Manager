@@ -51,3 +51,24 @@
 .kf-tag { position: absolute; left: 20px; top: -1px; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: #111; background: #ffd24a; padding: 0 6px; border-radius: 0 0 4px 4px; }
 @keyframes kfIn { from { opacity: 0; transform: translateX(30px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .kf-row { animation-duration: .01s } }
+
+/* Victory / defeat banner */
+.rb { position: relative; overflow: hidden; border-radius: 10px; text-align: center; background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 35%, #07101f), #07101f); border: 1px solid rgba(255,255,255,.12); }
+.rb.win { box-shadow: 0 0 0 1px #e0bf7a, 0 0 40px rgba(224,191,122,.35); }
+.rb.loss { box-shadow: 0 0 0 1px #6b2a35; }
+.rb-in { padding: 22px 28px; }
+.rb h2 { margin: 0; font-size: 64px; line-height: 1; font-weight: 900; letter-spacing: .14em; }
+.rb.win h2 { color: #f4d98a; text-shadow: 0 0 28px rgba(244,217,138,.55); }
+.rb.loss h2 { color: #c4666f; }
+.rb h2 small { display: block; margin-top: 6px; font-size: 18px; letter-spacing: .5em; color: #cfc9b8; font-weight: 700; }
+.rb-score { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 14px 0 4px; }
+.rb-score b { font-size: 46px; font-weight: 900; color: #fff; }
+.rb-score i { font-style: normal; font-size: 32px; color: #8b8776; }
+.rb p { margin: 6px 0 0; font-size: 15px; color: #e0d8c0; }
+.rb em { display: block; margin-top: 10px; font-style: normal; font-size: 11px; color: #8b8776; }
+.rb.overlay { position: fixed; z-index: 60; left: 50%; top: 50%; width: min(620px, 92vw); transform: translate(-50%, -50%); cursor: pointer; animation: rbIn .5s cubic-bezier(.2,1.2,.4,1); background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 40%, #050b16), #050b16); }
+.rb.overlay::before { content: ''; position: fixed; inset: -100vmax; z-index: -1; background: rgba(2,6,14,.62); }
+.rb.win::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,240,190,.3) 50%, transparent 65%); transform: translateX(-100%); animation: rbShine 1.6s .5s ease-out forwards; }
+@keyframes rbIn { from { opacity: 0; transform: translate(-50%, -46%) scale(.85) } to { opacity: 1; transform: translate(-50%, -50%) } }
+@keyframes rbShine { to { transform: translateX(100%) } }
+@media (prefers-reduced-motion: reduce) { .rb.overlay, .rb.win::after { animation-duration: .01s } }

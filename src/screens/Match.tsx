@@ -4,6 +4,7 @@ import { CondMeter } from '../components/Condition'
 import { ChampIcon } from '../components/Portraits'
 import { GoldGraph } from '../components/GoldGraph'
 import { KillFeed } from '../components/KillFeed'
+import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { Scoreboard } from '../components/Scoreboard'
 import { Minimap } from '../components/Minimap'
 import { MatchIntro } from '../components/MatchIntro'
@@ -50,7 +51,7 @@ function PlayerRow({ r, f, i, t }: { r: MatchResult; f: MatchResult['frames'][nu
 }
 
 export function MatchScreen() {
-  const { result, go, year, season, live } = useGame()
+  const { result, go, year, season, live, userTeam } = useGame()
   const [intro, setIntro] = useState(true)
   const timeRef = useRef(0)
   const evPtr = useRef(0)
@@ -87,6 +88,13 @@ export function MatchScreen() {
     return () => clearTimeout(id)
   }, [banner])
 
+  const finishedNow = timeRef.current >= end
+  useEffect(() => {
+    if (!finishedNow) return
+    const id = setTimeout(() => go('post'), 2800)
+    return () => clearTimeout(id)
+  }, [finishedNow, go])
+
   const endIntro = useCallback(() => { setIntro(false); setPlaying(true) }, [])
   const skip = () => { timeRef.current = end; evPtr.current = r.events.length; setBanner(null) }
 
@@ -103,6 +111,7 @@ export function MatchScreen() {
   const lead = f.teamGold[0] - f.teamGold[1]
   const series = season ? allSeries(season.cal).find((x) => x.id === live?.seriesId) : undefined
   const need = Math.ceil((series?.bestOf ?? 3) / 2)
+  const outcome = userTeam ? outcomeOf(r, userTeam, (live?.games ?? []).map((g) => g.winner), series?.bestOf ?? 3) : null
   const seriesWins: [number, number] = [live?.games.filter((g) => g.winner === r.blueTeamId).length ?? 0, live?.games.filter((g) => g.winner === r.redTeamId).length ?? 0]
 
   const stat = (label: string, a: number | string, b: number | string) => (
@@ -114,6 +123,7 @@ export function MatchScreen() {
       {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
       <Scoreboard r={r} f={f} t={t} drakes={drakes} wins={seriesWins} need={need} />
 
+      {finished && outcome && <ResultBanner o={outcome} overlay onClick={() => go('post')} />}
       <div className="mh-controls">
         <Btn kind="ghost" onClick={() => setPlaying((p) => !p)}>{playing ? '⏸ 일시정지' : '▶ 재생'}</Btn>
         {SPEEDS.map((s) => <Btn key={s} kind={speed === s ? 'primary' : 'ghost'} onClick={() => setSpeed(s)}>{s}x</Btn>)}

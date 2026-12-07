@@ -7,11 +7,12 @@ import { GoldGraph } from '../components/GoldGraph'
 import { DRAGON_KEY, MONSTER_ART } from '../components/monsters'
 import { matchRating } from '../engine/psyche'
 import { KillMap } from '../components/KillMap'
+import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { useGame } from '../store/gameStore'
 import '../styles/postmatch.css'
 
 export function PostMatch() {
-  const { result: r, live, finishGame } = useGame()
+  const { result: r, live, finishGame, userTeam } = useGame()
   if (!r || !live) return null
   const f = r.frames[r.frames.length - 1]
   const winTeam = r.winner === 'blue' ? r.blueTeamId : r.redTeamId
@@ -73,6 +74,7 @@ export function PostMatch() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-6">
+      {userTeam && <ResultBanner o={outcomeOf(r, userTeam, live.games.map((g) => g.winner), s?.bestOf ?? 3)} />}
       <div className="pm-board">
         <div className="pm-top">
           <div className={`pm-team blue ${r.winner === 'blue' ? 'win' : 'loss'}`}>
