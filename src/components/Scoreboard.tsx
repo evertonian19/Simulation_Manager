@@ -1,6 +1,7 @@
 import { TEAM_BY_ID } from '../data'
 import type { MatchResult } from '../engine/matchSim'
 import { TeamLogo } from './Portraits'
+import { RoleIcon } from './RoleIcon'
 import { MONSTER_ART } from './monsters'
 import { fmtDur, k } from './ui'
 import '../styles/broadcast.css'
@@ -27,18 +28,47 @@ export function Scoreboard({ r, f, t, drakes, wins, need }: { r: MatchResult; f:
       </div>
     )
   }
-  const drakeRow = (side: Side) => (
-    <div className={`sb-drakes ${side}`}>
-      {Array.from({ length: 4 }, (_, i) => drakes[side][i] ? <img key={i} src={MONSTER_ART[drakes[side][i]]} alt="" /> : <span key={i} className="empty" />)}
-    </div>
+  const dia = (side: Side, size: 'sm' | 'lg', art: string | null, n?: number, extra = '', title?: string) => (
+    <span className={`sb-dia ${side} ${size} ${art ? 'on' : ''} ${extra}`} title={title}>
+      <span className="sb-dia-in">{art ? <img src={art} alt="" /> : null}{n !== undefined && <b>{n}</b>}</span>
+    </span>
   )
-  const mons = (side: Side) => {
-    const n = side === 'blue' ? 0 : 1
+  // buff clocks: baron lasts 3 minutes, elder 2.5 minutes after the kill
+  const buffLeft = (side: Side, type: 'baron' | 'elder', len: number) => {
+    let left = 0
+    for (const e of r.events) if (e.type === type && e.side === side && e.t <= t && t < e.t + len) left = e.t + len - t
+    return left
+  }
+  const roles = (side: Side) => {
+    const base = side === 'blue' ? 0 : 5
     return (
-      <div className={`sb-mons ${side}`}>
-        <span title="공허 유충"><img src={MONSTER_ART.grub} alt="" />{f.grubs[n]}</span>
-        <span title="전령"><img src={MONSTER_ART.herald} alt="" />{f.heralds[n]}</span>
-        <span title="바론"><img src={MONSTER_ART.baron} alt="" />{f.barons[n]}</span>
+      <div className={`sb-roles ${side}`}>
+        {[0, 1, 2, 3, 4].map((k0) => {
+          const i = base + k0, dead = t >= f.deadFrom[i] && t < f.respawnAt[i]
+          return (
+            <span key={i} className={`sb-role ${dead ? 'dead' : ''}`} title={`${r.parts[i].ign}${dead ? ` · 부활 ${Math.ceil(f.respawnAt[i] - t)}초` : ''}`}>
+              <RoleIcon role={r.parts[i].role} />
+              {dead && <em>{Math.max(0, Math.ceil(f.respawnAt[i] - t))}</em>}
+            </span>
+          )
+        })}
+      </div>
+    )
+  }
+  const objs = (side: Side) => {
+    const n = side === 'blue' ? 0 : 1
+    const elder = r.events.filter((e) => e.type === 'elder' && e.side === side && e.t <= t).length
+    const baronLeft = buffLeft(side, 'baron', 180), elderLeft = buffLeft(side, 'elder', 150)
+    const slots = Array.from({ length: 4 }, (_, i) => dia(side, 'sm', drakes[side][i] ? MONSTER_ART[drakes[side][i]] : null))
+    return (
+      <div className={`sb-objs ${side}`}>
+        <span className="sb-grub" title="공허 유충"><img src={MONSTER_ART.grub} alt="" /><b>{f.grubs[n]}</b></span>
+        <div className="sb-slots">{slots}{elder > 0 && dia(side, 'sm', MONSTER_ART.elder, undefined, elderLeft > 0 ? 'buff' : '', '장로 드래곤')}</div>
+        {dia(side, 'sm', MONSTER_ART.herald, f.heralds[n], f.heralds[n] ? '' : 'dim', '전령')}
+        <span className="sb-baron">
+          {dia(side, 'lg', MONSTER_ART.baron, f.barons[n], baronLeft > 0 ? 'buff' : f.barons[n] ? '' : 'dim', '바론')}
+          {baronLeft > 0 && <small>{fmtDur(baronLeft)}</small>}
+        </span>
       </div>
     )
   }
@@ -50,9 +80,9 @@ export function Scoreboard({ r, f, t, drakes, wins, need }: { r: MatchResult; f:
         {team('red')}
       </div>
       <div className="sb-bottom">
-        {drakeRow('blue')}{mons('blue')}
+        {roles('blue')}{objs('blue')}
         <div className="sb-time">{fmtDur(t)}</div>
-        {mons('red')}{drakeRow('red')}
+        {objs('red')}{roles('red')}
       </div>
     </div>
   )
