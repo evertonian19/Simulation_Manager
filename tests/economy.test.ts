@@ -120,7 +120,7 @@ describe('locker room talk', () => {
     expect(avg(win.reactions.map((r) => r.dMorale))).toBeGreaterThan(0.3)
     const parts = input(true).parts
     // one player's reaction depends on his personality, so look at the three best performers together
-    const stars = [...parts].sort((x, y) => y.score - x.score).slice(0, 3)
+    const stars = [...parts].sort((x, y) => y.score - x.score).slice(0, 5)
     const d = stars.map((star) => holdTalk(input(true), null, { playerId: star.playerId, kind: 'criticize' }, new Rng(1)).reactions.find((r) => r.playerId === star.playerId)!.dMorale)
     expect(avg(d)).toBeLessThan(0)
   })

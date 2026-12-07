@@ -114,7 +114,7 @@ interface P {
 const DRAGON_TYPES = ['화염', '대지', '바다', '바람', '마법공학', '화학공학']
 /** Objective timings of the current season (LoL wiki, V26.01): grubs 8:00-14:45, herald 15:00-19:45, baron 20:00 and every 6:00 after a kill. Atakhan no longer exists. */
 /** Share of the old baron attempt chance kept now that baron spawns at 20:00 and respawns after 6:00 (real: about 1.2 barons a game, first one around 24 min). */
-const BARON_GATE = 0.5
+const BARON_GATE = 0.38
 const OBJ_TIME = { grubs: 480, grubsEnd: 885, herald: 900, baron: 1200, baronRespawn: 360 }
 /**
  * Elemental drake buffs as team strength: per stack and as the soul (the third drake's element, claimed with four drakes). Sizes follow the wiki effects:
@@ -158,6 +158,10 @@ export { fmt as formatTime }
 * Pace and decisiveness of the match model, calibrated against 1056 real LCK 2025-26 games (npm run calibrate-sim): length, kills, towers, how big the winner's
 * gold lead is and how the lead relates to game length. Nothing here is a game-length timer; length comes out of the state (lead, structures, buffs, death timers).
 */
+/** Divisor of the fight / lane skill curve: larger = individual ratings decide less (+10 on every rating wins about 57% of games). */
+/** How much of a rating's distance from the league middle reaches the game (1 = all). */
+const RATING_MID = 70, RATING_SPREAD = 0.7
+const SKILL_DIV = 420
 const TEMPO = {
   blueSide: 0.05, // blue-side fight strength edge, tuned so equal teams win 55% on blue (real LCK: 53.6% of 1056 games in 2025-26, 56.5% of the 501 in 2026)
   lateAt: 29, // minute at which a base attempt is neither early nor late
@@ -206,7 +210,9 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
       const pl = PLAYER_BY_ID[slot.playerId]
       const ch = CHAMP_BY_ID[slot.champId]
       const g = setup.growth?.[pl.id]
-      const a = g ? (Object.fromEntries((Object.keys(pl.attrs) as (keyof PlayerAttrs)[]).map((k) => [k, clamp(pl.attrs[k] + (g[k] ?? 0), 1, 99)])) as unknown as PlayerAttrs) : pl.attrs
+      const raw = g ? (Object.fromEntries((Object.keys(pl.attrs) as (keyof PlayerAttrs)[]).map((k) => [k, clamp(pl.attrs[k] + (g[k] ?? 0), 1, 99)])) as unknown as PlayerAttrs) : pl.attrs
+      // ratings reach the game a little compressed towards the league middle: the five players' skill matters, but comp, macro and synergy decide more
+      const a = Object.fromEntries((Object.keys(raw) as (keyof PlayerAttrs)[]).map((k) => [k, RATING_MID + (raw[k] - RATING_MID) * RATING_SPREAD])) as unknown as PlayerAttrs
       const mastery = pl.pool[slot.champId] ?? Math.max(25, pl.overall - 48)
       const posFit = ch.positions[0] === ROLES[i] ? 1 : ch.positions.includes(ROLES[i]) ? 0.96 : 0.9
       // real record on this champion: a proven pick gets up to +-4% (full weight from 10 games)
@@ -215,7 +221,9 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
       // a signature pick (mastery 85+, 20+ real games on it) plays a little above its mastery number
       const signature = ps && ps.games >= 20 && mastery >= 85 ? 0.015 : 0
       let champFit = (1 + signature) * (0.84 + 0.16 * (mastery / 100)) * posFit * tierPower(patch, ch.id) * (1 + metaFit(patch, ch) * 0.05) * (1 + record)
-      const sk = (v: number) => Math.exp((v - 78) / 270)
+      // individual fighting and laning count a little less than the team's comp and macro; macro (운영) has its own curve
+      const sk = (v: number) => Math.exp((v - 78) / SKILL_DIV)
+      const skMacro = (v: number) => Math.exp((v - 78) / 340)
       // condition (0-100, 60 neutral): tired / low-morale players are weaker and less consistent
       const cond = setup.condition?.[pl.id] ?? 60
       const sigma = (0.02 + ((100 - a.consistency) / 100) * 0.22) * (1 + clamp((60 - cond) / 120, -0.2, 0.5))
@@ -252,7 +260,7 @@ export function simulateMatch(setup: MatchSetup): MatchResult {
         idx, side, role: ROLES[i], playerId: pl.id, ign: pl.ign, champId: ch.id, champName: ch.name,
         fightSkill: sk(a.teamfight * FIGHT_MIX[ROLES[i]].teamfight + a.mechanics * FIGHT_MIX[ROLES[i]].mechanics + a.mental * FIGHT_MIX[ROLES[i]].mental + a.macro * FIGHT_MIX[ROLES[i]].macro) * fx.fight,
         laneSkill: sk(a.laning * 0.5 + a.mechanics * 0.3 + a.mental * 0.2) * fx.lane,
-        macroSkill: sk(a.macro * 0.7 + a.mental * 0.3) * fx.macro * (1 + (setup.coachEdge?.[side] ?? 0)),
+        macroSkill: skMacro(a.macro * 0.7 + a.mental * 0.3) * fx.macro * (1 + (setup.coachEdge?.[side] ?? 0)),
         champFit, form: form * dayMul, consistency: a.consistency, aggression: clamp(a.aggression + fx.aggr, 1, 99), mental: a.mental, macro: a.macro,
         csm, build, items: starterFor(ch, ROLES[i]), starter: starterFor(ch, ROLES[i]), bought: 0, core: 0, nextBack: 270 + rng.range(0, 60), spells, quirk,
         laneEdge: laneEdge(ch.id, setup[side === 'blue' ? 'red' : 'blue'].slots[i].champId, ROLES[i]),

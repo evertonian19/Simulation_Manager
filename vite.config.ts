@@ -5,5 +5,6 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // game simulations are CPU heavy; parallel test files can push single tests past the 5s default
+  server: { allowedHosts: ['.trycloudflare.com'] }, // lets a cloudflared quick tunnel reach the dev server
   test: { testTimeout: 30000 },
 })
