@@ -3,6 +3,7 @@ import { DDRAGON_VERSION, SEASON } from '../data'
 import { CondMeter } from '../components/Condition'
 import { ChampIcon } from '../components/Portraits'
 import { GoldGraph } from '../components/GoldGraph'
+import { KillFeed } from '../components/KillFeed'
 import { Scoreboard } from '../components/Scoreboard'
 import { Minimap } from '../components/Minimap'
 import { MatchIntro } from '../components/MatchIntro'
@@ -53,7 +54,6 @@ export function MatchScreen() {
   const [intro, setIntro] = useState(true)
   const timeRef = useRef(0)
   const evPtr = useRef(0)
-  const firstBlood = useRef(false)
   const [, force] = useState(0)
   const [playing, setPlaying] = useState(false) // starts when the opening is over
   const [speed, setSpeed] = useState(1)
@@ -70,8 +70,7 @@ export function MatchScreen() {
       let pick: GameEvent | null = null
       while (evPtr.current < r.events.length && r.events[evPtr.current].t <= timeRef.current) {
         const e = r.events[evPtr.current++]
-        if (e.type === 'kill' && !firstBlood.current) { firstBlood.current = true; pick = { ...e, text: `퍼스트 블러드! ${e.text}`, big: true } }
-        else if (isBanner(e)) pick = e
+        if (isBanner(e) && e.type !== 'kill') pick = e
       }
       if (pick) {
         setBanner({ key: evPtr.current, text: pick.text, side: pick.side, epic: ['baron', 'elder', 'nexus', 'inhib', 'steal'].includes(pick.type) || ['throw', 'smite', 'laststand', 'outplay', 'multikill'].includes(pick.rare ?? '') })
@@ -96,7 +95,6 @@ export function MatchScreen() {
   const f = r.frames[fi]
   const sec = Math.floor(t)
   const feed = useMemo(() => r.events.filter((e) => e.t <= t).slice(-40).reverse(), [r, sec]) // eslint-disable-line react-hooks/exhaustive-deps
-  const recentKills = useMemo(() => r.events.filter((e) => e.type === 'kill' && e.t <= t && t - e.t < 40).slice(-5), [r, sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const drakes = useMemo(() => {
     const of = (side: Side) => r.events.filter((e) => e.type === 'dragon' && e.side === side && e.t <= t && e.text.includes('드래곤 처치')).map((e) => DRAGON_KEY[e.text.match(DRAKE_RE)?.[1] ?? ''] ?? 'fire')
     return { blue: of('blue'), red: of('red') }
@@ -126,13 +124,9 @@ export function MatchScreen() {
       <div className="mh-main">
         <div className="mh-panel">{[0, 1, 2, 3, 4].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
         <div className="mh-center">
-          <Minimap result={r} timeRef={timeRef} size={640} />
-          <div className="mh-killfeed">
-            {recentKills.map((e) => (
-              <div key={`${e.t}-${e.victim}`} className={`mh-kill ${e.side}`}>
-                <ChampIcon id={r.parts[e.killer!].champId} size={22} /><span>⚔</span><ChampIcon id={r.parts[e.victim!].champId} size={22} />
-              </div>
-            ))}
+          <div className="mh-map">
+            <Minimap result={r} timeRef={timeRef} size={640} />
+            <KillFeed r={r} t={t} speed={speed} />
           </div>
           {banner && <div key={banner.key} className={`mh-banner ${banner.side} ${banner.epic ? 'epic' : ''}`}>{banner.text}</div>}
         </div>
