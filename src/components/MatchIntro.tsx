@@ -7,7 +7,7 @@ import '../styles/intro.css'
 export const INTRO_MS = 5200
 
 /** A broadcast-style opening before the game: season title over a glowing horizon, the two teams slashing in, then shutters open onto the match. */
-export function MatchIntro({ blue, red, year, stage, game, onDone }: { blue: string; red: string; year: number; stage: string; game: number; onDone: () => void }) {
+export function MatchIntro({ blue, red, year, stage, wordmark = 'LCK', game, onDone }: { blue: string; red: string; year: number; stage: string; wordmark?: string; game: number; onDone: () => void }) {
   const done = useRef(false)
   // the opening ends exactly once, whether by timeout, click or key
   const finish = () => { if (done.current) return; done.current = true; onDone() }
@@ -31,7 +31,7 @@ export function MatchIntro({ blue, red, year, stage, game, onDone }: { blue: str
           <polygon points="194,8 82,52 104,78 122,60 138,36" fill="#f4f6ff" opacity="0.95" />
           <polygon points="100,70 118,112 100,100 82,112" fill="#f4f6ff" />
         </svg>
-        <b className="mi-lck">LCK</b>
+        <b className="mi-lck">{wordmark}</b>
         <span className="mi-season">{Array.from(`${year} SEASON`).map((c, i) => <em key={i} style={{ ['--i' as string]: i }}>{c === ' ' ? ' ' : c}</em>)}</span>
         <small className="mi-stage">{stage}</small>
       </div>

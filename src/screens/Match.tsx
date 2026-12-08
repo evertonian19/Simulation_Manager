@@ -16,6 +16,8 @@ import { activeEvent, allSeries } from '../engine/calendar'
 import { useGame } from '../store/gameStore'
 import '../styles/draft.css'
 import '../styles/match.css'
+import '../styles/bc-theme.css'
+import { useBcTheme } from '../theme/useBcTheme'
 
 const SPEEDS = [1, 2, 4, 8]
 type Side = 'blue' | 'red'
@@ -52,6 +54,7 @@ function PlayerRow({ r, f, i, t }: { r: MatchResult; f: MatchResult['frames'][nu
 
 export function MatchScreen() {
   const { result, go, year, season, live, userTeam } = useGame()
+  const bc = useBcTheme()
   const [intro, setIntro] = useState(true)
   const timeRef = useRef(0)
   const evPtr = useRef(0)
@@ -119,9 +122,9 @@ export function MatchScreen() {
   )
 
   return (
-    <div className="lol mh-wrap">
-      {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
-      <Scoreboard r={r} f={f} t={t} drakes={drakes} wins={seriesWins} need={need} />
+    <div className="lol mh-wrap" data-bc={bc.theme}>
+      {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} wordmark={bc.wordmark} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
+      <Scoreboard r={r} f={f} t={t} drakes={drakes} wins={seriesWins} need={need} wordmark={bc.wordmark} label={bc.label} game={(live?.games.length ?? 0) + 1} />
 
       {finished && outcome && <ResultBanner o={outcome} overlay onClick={() => go('post')} />}
       <div className="mh-controls">

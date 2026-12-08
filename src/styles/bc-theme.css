@@ -1,0 +1,19 @@
+/* Broadcast theme tokens. [data-bc] goes on each screen's root element; LCK events use "lck", international events use "intl". */
+[data-bc] {
+  --bc-blue: #4f6bff; --bc-red: #ff5aa3;
+  --bc-gold: #c8aa6e; --bc-buff: #ffd24a;
+  --bc-line: rgba(255,255,255,.14); --bc-text: #fff; --bc-sub: #cfd2ff;
+}
+/* LCK: charcoal, white type, squared panels, team colours as the accent */
+[data-bc="lck"] {
+  --bc-bg: #0d0e12; --bc-panel: #16181f; --bc-panel-2: #1d2029; --bc-bar: #111318; --bc-bar-2: rgba(17,19,24,.92);
+  --bc-accent: #ffffff; --bc-blue: #3a8dff; --bc-red: #ff4d6a; --bc-sub: #b9bdc9;
+  --bc-radius: 2px; --bc-font-head: var(--font-body, 'Noto Sans KR'), sans-serif; --bc-head-weight: 900;
+}
+/* Worlds / international: deep navy, gold lines, serif headlines */
+[data-bc="intl"] {
+  --bc-bg: #050b16; --bc-panel: #0a1426; --bc-panel-2: #101c34; --bc-bar: #091428; --bc-bar-2: rgba(9,20,40,.92);
+  --bc-accent: #c8aa6e; --bc-blue: #0ac8b9; --bc-red: #e84057; --bc-sub: #a9b4c9;
+  --bc-line: rgba(200,170,110,.35);
+  --bc-radius: 0; --bc-font-head: var(--font-title, 'Cinzel'), serif; --bc-head-weight: 800;
+}
