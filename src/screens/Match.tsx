@@ -133,7 +133,7 @@ export function MatchScreen() {
   return (
     <div className="lol mh-wrap" data-bc={bc.theme}>
       {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} wordmark={bc.wordmark} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
-      <Scoreboard r={r} f={f} t={t} drakes={drakes} wins={seriesWins} need={need} wordmark={bc.wordmark} label={bc.label} game={(live?.games.length ?? 0) + 1} />
+      <Scoreboard r={r} f={f} t={t} drakes={drakes} wins={seriesWins} need={need} wordmark={bc.wordmark} label={bc.label} game={(live?.games.length ?? 0) + 1} theme={bc.theme} />
 
       {finished && outcome && <ResultBanner o={outcome} overlay onClick={() => go('post')} />}
       <div className="mh-controls">

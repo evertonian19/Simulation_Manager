@@ -2,16 +2,17 @@ import { TEAM_BY_ID } from '../data'
 import type { MatchResult } from '../engine/matchSim'
 import { TeamLogo } from './Portraits'
 import { RoleIcon } from './RoleIcon'
+import { Coin, Tower } from './sbIcons'
+import { ScoreboardLck } from './ScoreboardLck'
 import { MONSTER_ART } from './monsters'
 import { fmtDur, k } from './ui'
 import '../styles/broadcast.css'
 
 type Side = 'blue' | 'red'
-const Tower = () => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d="M3 3h3v2h2V3h4v2h2V3h3v5l-2 2v6h2v2H3v-2h2v-6L3 8z" fill="currentColor" /></svg>
-const Coin = () => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><circle cx="10" cy="10" r="9" fill="currentColor" /><path d="M7 5h2.2v7H13v2H7z" fill="#0b0b2a" /></svg>
 
 /** Broadcast-style scoreboard: teams, towers, gold, kills and the clock on top; drakes, grubs, herald and baron underneath. */
-export function Scoreboard({ r, f, t, drakes, wins, need, wordmark = 'LCK', label = '', game = 1 }: { wordmark?: string; label?: string; game?: number; r: MatchResult; f: MatchResult['frames'][number]; t: number; drakes: Record<Side, string[]>; wins: [number, number]; need: number }) {
+export function Scoreboard({ r, f, t, drakes, wins, need, wordmark = 'LCK', label = '', game = 1, theme = 'intl' }: { theme?: 'lck' | 'intl'; wordmark?: string; label?: string; game?: number; r: MatchResult; f: MatchResult['frames'][number]; t: number; drakes: Record<Side, string[]>; wins: [number, number]; need: number }) {
+  if (theme === 'lck') return <ScoreboardLck r={r} f={f} t={t} drakes={drakes} label={label} game={game} />
   const lead = f.teamGold[0] - f.teamGold[1]
   const team = (side: Side) => {
     const n = side === 'blue' ? 0 : 1, id = side === 'blue' ? r.blueTeamId : r.redTeamId, tm = TEAM_BY_ID[id]

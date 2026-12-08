@@ -22,6 +22,12 @@ export const MONSTER_ART: Record<string, string> = {
   hextech: `${UX}/dragon_hextech.png`,
   chemtech: `${UX}/dragon_chemtech.png`,
 }
+/** Flat minimap icons (no frame) like the ones on the broadcast bar; same keys as MONSTER_ART for the drakes. */
+export const FLAT_ART: Record<string, string> = {
+  fire: `${UX}/dragon_infernal.png`, earth: `${UX}/dragon_mountain.png`, water: `${UX}/dragon_ocean.png`, air: `${UX}/dragon_cloud.png`,
+  hextech: `${UX}/dragon_hextech.png`, chemtech: `${UX}/dragon_chemtech.png`, elder: `${UX}/dragon_elder.png`,
+  baron: `${UX}/baron.png`, herald: `${UX}/riftherald.png`, grub: `${UX}/grub.png`,
+}
 export const STRUCT_ART: Record<string, string> = {
   tower: `${UX}/icon_ui_tower_minimap.png`, inhib: `${UX}/icon_ui_inhibitor_minimap_v2.png`, nexus: `${UX}/icon_ui_nexus_minimap_v2.png`,
 }
