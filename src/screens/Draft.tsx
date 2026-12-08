@@ -442,7 +442,7 @@ export function DraftScreen() {
       </div>
 
       <div className="bc-bottom">
-        <div className="bc-pill-wrap"><span className="bc-chip">{bc.label}</span><div className={`bc-banner ${step?.side ?? ''}`}><b>{stepLabel}</b><small>{caption}</small></div>{finalizing && <button className="cs-lock ready final-ok" onClick={() => { audio.sfx('lockin'); finish.current() }}>준비 완료 🔒</button>}</div>
+        <div className="bc-pill-wrap"><div className={`bc-banner ${step?.side ?? ''}`}><b>{stepLabel}</b><small>{caption}</small></div>{finalizing && <button className="cs-lock ready final-ok" onClick={() => { audio.sfx('lockin'); finish.current() }}>준비 완료 🔒</button>}</div>
         <div className="bc-row">
           <div className="bc-banbox left">
             <span className="lab">COACH: {(coachOf(live!.blue)?.ign ?? '-').toUpperCase()}</span>
