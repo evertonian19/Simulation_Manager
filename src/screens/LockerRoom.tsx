@@ -13,12 +13,15 @@ import { CoachPhoto } from '../components/CoachCard'
 import { ChampIcon, PlayerAvatar, TeamBadge } from '../components/Portraits'
 import { fmtDur } from '../components/ui'
 import { useGame } from '../store/gameStore'
+import '../styles/bc-theme.css'
+import { useBcTheme } from '../theme/useBcTheme'
 import '../styles/draft.css'
 import '../styles/locker.css'
 
 /** Between sets of a series: the manager talks to the team. Condition/morale carry into the next game. */
 export function LockerRoom() {
   const { live, wrap, season, userTeam, condition, holdTalk: apply, leaveLocker } = useGame()
+  const bc = useBcTheme()
   const [before] = useState(condition) // morale before the talk, to show the mood change
   const [tone, setTone] = useState<Tone | null>(null)
   const [target, setTarget] = useState<string | null>(null)
@@ -53,7 +56,7 @@ export function LockerRoom() {
   const nothingChosen = !tone && !(target && kind)
 
   return (
-    <div className="lol lr-wrap">
+    <div className="lol lr-wrap" data-bc={bc.theme}>
       <div className="lr-head lol-frame">
         <div className="lr-side"><TeamBadge id={userTeam} size={44} /><b>{TEAM_BY_ID[userTeam].name}</b></div>
         <div className="lr-center">

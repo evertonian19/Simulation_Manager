@@ -1,6 +1,6 @@
 /* Broadcast-style champion select: champion art fills the "player cam" area, a bottom bar holds ten pick tiles around a match panel. */
 .bc { height: 100vh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; background: #04070e; }
-.bc-bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse at 50% 30%, #1a2742 0%, #070b15 70%); }
+.bc-bg { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--bc-blue, #3a5fa8) 28%, #101a30) 0%, var(--bc-bg, #070b15) 70%); }
 .bc-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4, 7, 14, 0.12) 0%, rgba(4, 7, 14, 0) 30%, rgba(4, 7, 14, 0.5) 64%, #04070e 88%), radial-gradient(ellipse at 50% 35%, transparent 45%, rgba(2, 4, 10, 0.75) 100%); }
 .bc-bg img { position: absolute; left: 50%; top: 0; width: min(100%, 1500px); height: 76vh; object-fit: cover; object-position: center 25%; transform: translateX(-50%); animation: bcBg 0.7s ease both; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
 @keyframes bcBg { from { opacity: 0; transform: translateX(-50%) scale(1.06); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
@@ -13,8 +13,12 @@
 
 /* bottom bar: full width, 5 : 2 : 5 like the broadcast overlay */
 .bc-bottom { position: relative; z-index: 2; width: 100%; padding: 0; }
-.bc-pill-wrap { display: flex; justify-content: center; margin-bottom: 8px; }
-.bc-banner { display: flex; flex-direction: column; align-items: center; padding: 6px 22px; border-radius: 999px; text-align: center; background: rgba(6, 10, 20, 0.82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.bc-pill-wrap { position: relative; display: flex; justify-content: center; margin-bottom: 8px; }
+.bc-chip { position: absolute; left: 12px; bottom: 0; padding: 4px 12px; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--bc-sub, #c4beae); background: var(--bc-bar-2, rgba(6, 10, 20, .82)); border-bottom: 2px solid var(--bc-accent, #f0e6d2); border-radius: var(--bc-radius, 0); }
+.bc-banner { display: flex; flex-direction: column; align-items: center; padding: 6px 22px; border-radius: 999px; text-align: center; background: var(--bc-bar-2, rgba(6, 10, 20, 0.82)); box-shadow: inset 0 0 0 1px var(--bc-line, rgba(255, 255, 255, 0.12)); }
+[data-bc="lck"] .bc-banner { border-radius: 2px; }
+[data-bc="intl"] .bc-banner { border-radius: 0; box-shadow: inset 0 0 0 1px var(--bc-accent), 0 0 18px rgba(200, 170, 110, .25); }
+[data-bc="intl"] .bc-banner b { font-family: var(--bc-font-head); }
 .bc-banner b { font-size: 16px; font-weight: 900; letter-spacing: 0.1em; color: #f0e6d2; }
 .bc-banner.blue b { color: #8fe3f2; } .bc-banner.red b { color: #ff9aa8; }
 .bc-banner small { font-size: 11px; color: #c4beae; }
@@ -41,7 +45,8 @@
 .bc-tile .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
 .bc-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.25) 0%, transparent 25%, transparent 62%, rgba(2, 4, 10, 0.85) 100%); pointer-events: none; }
 .bc-tile .tag { position: absolute; z-index: 2; left: 5px; top: 4px; padding: 0 3px; font-size: 11px; font-weight: 800; background: rgba(0, 0, 0, 0.55); }
-.bc-tile.blue .tag { color: #5fb8ff; } .bc-tile.red .tag { color: #ff6b73; }
+.bc-tile.blue .tag { color: var(--bc-blue, #5fb8ff); } .bc-tile.red .tag { color: var(--bc-red, #ff6b73); }
+[data-bc="intl"] .bc-tile { box-shadow: inset -1px 0 0 var(--bc-line), inset 0 -2px 0 var(--bc-accent); }
 .bc-tile .name { position: absolute; z-index: 2; left: 7px; right: calc(clamp(14px, 1.4vw, 22px) + 11px); bottom: 8px; font-size: clamp(11px, 1vw, 15px); font-weight: 800; letter-spacing: 0; line-height: 1.1; color: #fff; text-shadow: 0 1px 6px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bc-tile .role-ico { position: absolute; z-index: 2; right: 7px; bottom: 7px; width: clamp(14px, 1.4vw, 22px); height: clamp(14px, 1.4vw, 22px); color: #fff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9)); }
 .bc-tile .swap-btn { position: absolute; z-index: 3; top: 4px; right: 4px; width: 20px; height: 20px; display: grid; place-items: center; font-size: 12px; color: #f0e6d2; border-radius: 4px; border: 0; background: rgba(1, 10, 19, 0.7); cursor: pointer; }
@@ -117,3 +122,7 @@ body:has(.bc) .fixed.bottom-4.right-4 { bottom: auto; top: 12px; right: 12px; }
 @keyframes bc-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
 
 @keyframes csBloom { 0% { filter: brightness(2.2) saturate(1.4); } 100% { filter: none; } }
+
+/* nickname rule: LCK writes it horizontally as the player spells it (Career, ShowMaker); Worlds writes it in capitals, stacked vertically along the left edge of the plate */
+[data-bc="lck"] .bc-tile .name { text-transform: none; }
+[data-bc="intl"] .bc-tile .name { text-transform: uppercase; letter-spacing: .06em; writing-mode: vertical-rl; transform: rotate(180deg); left: 7px; right: auto; top: 26px; bottom: auto; max-height: calc(100% - 34px); }

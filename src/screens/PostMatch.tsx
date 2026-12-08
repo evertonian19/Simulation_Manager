@@ -10,9 +10,12 @@ import { KillMap } from '../components/KillMap'
 import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { useGame } from '../store/gameStore'
 import '../styles/postmatch.css'
+import '../styles/bc-theme.css'
+import { useBcTheme } from '../theme/useBcTheme'
 
 export function PostMatch() {
   const { result: r, live, finishGame, userTeam } = useGame()
+  const bc = useBcTheme()
   if (!r || !live) return null
   const f = r.frames[r.frames.length - 1]
   const winTeam = r.winner === 'blue' ? r.blueTeamId : r.redTeamId
@@ -73,9 +76,10 @@ export function PostMatch() {
   const resultOf = (sd: 'blue' | 'red') => (r.winner === sd ? 'WIN' : 'LOSS')
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
+    <div className="mx-auto max-w-6xl space-y-4 p-6" data-bc={bc.theme}>
       {userTeam && <ResultBanner o={outcomeOf(r, userTeam, live.games.map((g) => g.winner), s?.bestOf ?? 3)} />}
       <div className="pm-board">
+        <div className="pm-head"><span>POST GAME</span><em>{bc.label}</em></div>
         <div className="pm-top">
           <div className={`pm-team blue ${r.winner === 'blue' ? 'win' : 'loss'}`}>
             <TeamLogo id={r.blueTeamId} size={52} /><b>{TEAM_BY_ID[r.blueTeamId].short}</b><strong>{wins(r.blueTeamId)}</strong><em>{resultOf('blue')}</em>

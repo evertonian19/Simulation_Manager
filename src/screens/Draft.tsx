@@ -20,6 +20,8 @@ import { Lineup } from './Lineup'
 import '../styles/draft.css'
 import '../styles/cs.css'
 import '../styles/bc.css'
+import '../styles/bc-theme.css'
+import { useBcTheme } from '../theme/useBcTheme'
 
 const TABS: (Pos | 'ALL')[] = ['ALL', 'TOP', 'JGL', 'MID', 'ADC', 'SUP']
 const ROLE_KO: Record<Pos, string> = { TOP: '탑', JGL: '정글', MID: '미드', ADC: '원딜', SUP: '서폿' }
@@ -136,7 +138,7 @@ function PickTiles({ side, d, show, active, preview, roster, canSwap, hideOff, s
                 <div><b>{c.pickRate}</b><small>PICK</small></div>
                 <div className={`rec ${c.hasRecord ? '' : 'none'}`}><b>{c.record}</b></div>
               </div>) })()}
-            <b className="name">{(player?.ign ?? '').toUpperCase()}</b>
+            <b className="name">{player?.ign ?? ''}</b>
             {player && <RoleIcon role={player.role} />}
             {offRole && !hideOff && <span className="off-role" title="이 라인에서 거의 쓰이지 않는 챔피언입니다">⚠</span>}
           </div>
@@ -148,6 +150,7 @@ function PickTiles({ side, d, show, active, preview, roster, canSwap, hideOff, s
 
 export function DraftScreen() {
   const { live, season, userTeam, condition, growth, setDraft, finishDraft } = useGame()
+  const bc = useBcTheme()
   const [sel, setSel] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [lastPick, setLastPick] = useState<string | null>(null)
@@ -394,7 +397,7 @@ export function DraftScreen() {
   const pickerOpen = !done && swapFrom === null && !finalizing // stays up on the opponent's turns too (tiles disabled), so the screen is never empty
 
   return (
-    <div className="lol cs bc">
+    <div className="lol cs bc" data-bc={bc.theme}>
       <div className="bc-bg">{bgChamp ? <img key={bgChamp} src={centeredArt(bgChamp)} alt="" onError={(e) => { const im = e.currentTarget; const c = CHAMP_BY_ID[bgChamp]; if (c && im.src !== c.splash) im.src = c.splash }} /> : null}</div>
       {fx?.kind === 'pick' && <div key={`f${fx.key}`} className="fx-flash" />}
       {fx?.kind === 'ban' && (<><div key={`b${fx.key}`} className="fx-flash ban" /><BanReveal key={`r${fx.key}`} fx={fx} /></>)}
@@ -439,7 +442,7 @@ export function DraftScreen() {
       </div>
 
       <div className="bc-bottom">
-        <div className="bc-pill-wrap"><div className={`bc-banner ${step?.side ?? ''}`}><b>{stepLabel}</b><small>{caption}</small></div>{finalizing && <button className="cs-lock ready final-ok" onClick={() => { audio.sfx('lockin'); finish.current() }}>준비 완료 🔒</button>}</div>
+        <div className="bc-pill-wrap"><span className="bc-chip">{bc.label}</span><div className={`bc-banner ${step?.side ?? ''}`}><b>{stepLabel}</b><small>{caption}</small></div>{finalizing && <button className="cs-lock ready final-ok" onClick={() => { audio.sfx('lockin'); finish.current() }}>준비 완료 🔒</button>}</div>
         <div className="bc-row">
           <div className="bc-banbox left">
             <span className="lab">COACH: {(coachOf(live!.blue)?.ign ?? '-').toUpperCase()}</span>
