@@ -9,20 +9,22 @@
 .mh-center { position: relative; display: flex; justify-content: center; }
 .mm-canvas { border: 1px solid var(--gold-dim); box-shadow: 0 0 0 1px rgba(200, 170, 110, 0.15), 0 0 30px rgba(0, 0, 0, 0.6); background: #06101a; }
 .mh-panel { display: flex; flex-direction: column; gap: 6px; }
-.mh-row { display: flex; gap: 10px; padding: 7px 8px; border: 1px solid #2a2418; background: linear-gradient(180deg, rgba(9, 20, 40, 0.92), rgba(1, 10, 19, 0.96)); transition: opacity 0.2s; }
-.mh-row.blue { border-left: 3px solid #3b9cff; }
-.mh-row.red { border-left: 3px solid #ff4d5e; }
+.mh-row { display: flex; gap: 8px; padding: 7px 8px; border: 1px solid var(--bc-line, #2a2418); border-radius: var(--bc-radius, 0); background: linear-gradient(180deg, var(--bc-panel-2, rgba(9, 20, 40, 0.92)), var(--bc-panel, rgba(1, 10, 19, 0.96))); transition: opacity 0.2s; }
+.mh-row.blue { border-left: 3px solid var(--bc-blue, #3b9cff); }
+.mh-row.red { border-left: 3px solid var(--bc-red, #ff4d5e); }
 .mh-row.dead { opacity: 0.55; }
 .mh-row.dead .mh-portrait img { filter: grayscale(1); }
 .mh-portrait { position: relative; flex: none; width: 46px; height: 46px; }
-.mh-portrait img { border-radius: 50%; border: 2px solid var(--gold-dim); width: 46px; height: 46px; object-fit: cover; }
+.mh-portrait img { border-radius: var(--bc-radius, 2px); border: 2px solid var(--bc-accent, var(--gold-dim)); width: 46px; height: 46px; object-fit: cover; }
 .mh-lv { position: absolute; right: -5px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 3px; display: grid; place-items: center; border-radius: 9px; background: #0a0f18; border: 1px solid var(--gold); font-size: 10px; font-weight: 800; color: var(--gold-hi); }
-.mh-respawn { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, 0.65); font-size: 17px; font-weight: 800; color: #ff9aa6; }
+.mh-respawn { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--bc-radius, 2px); background: rgba(0, 0, 0, 0.65); font-size: 17px; font-weight: 800; color: #ff9aa6; }
 .mh-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .mh-name { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gold-hi); }
 .mh-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mh-kda { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: #f0e6d2; }
 .mh-items { display: flex; gap: 2px; }
+.mh-spells { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.mh-spells img { width: 21px; height: 21px; border: 1px solid #3c3c41; border-radius: var(--bc-radius, 2px); }
 .mh-item { width: 24px; height: 24px; border: 1px solid #3c3c41; background: #060b14; object-fit: cover; }
 .mh-item.empty { display: inline-block; }
 .mh-econ { display: flex; gap: 10px; font-size: 11px; color: #a09b8c; font-variant-numeric: tabular-nums; }
@@ -37,6 +39,15 @@
 @keyframes mhBanner { 0% { opacity: 0; transform: translate(-50%, -14px) scale(0.92) } 10% { opacity: 1; transform: translate(-50%, 0) scale(1) } 85% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, -4px) } }
 @keyframes mhIn { from { opacity: 0; transform: translateX(14px) } to { opacity: 1; transform: none } }
 
+/* broadcast-style versus bars in the team status card */
+.mh-vs-list { display: flex; flex-direction: column; gap: 9px; }
+.mh-vs { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.mh-vs b { font-size: 16px; font-weight: 800; }
+.mh-vs b.blue { text-align: right; color: var(--bc-blue, #6ab4ff); }
+.mh-vs b.red { color: var(--bc-red, #ff7d8c); }
+.mh-vs .mid { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.mh-vs small { font-size: 11px; letter-spacing: .12em; color: var(--bc-sub, #a09b8c); }
+.mh-vs i { display: block; width: 100%; height: 5px; background: var(--bc-red, #ff4d5e); background-image: linear-gradient(90deg, var(--bc-blue, #3b9cff) var(--p), transparent var(--p)); }
 .mh-bottom { display: grid; grid-template-columns: 1.2fr 0.8fr 1fr; gap: 10px; }
 .mh-log { max-height: 240px; overflow-y: auto; }
 

@@ -11,6 +11,7 @@ import { MatchIntro } from '../components/MatchIntro'
 import { DRAGON_KEY } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
 import { itemIcon, itemName } from '../engine/items'
+import { SPELLS, spellIcon, type SpellId } from '../engine/spells'
 import type { GameEvent, MatchResult } from '../engine/matchSim'
 import { activeEvent, allSeries } from '../engine/calendar'
 import { useGame } from '../store/gameStore'
@@ -43,6 +44,7 @@ function PlayerRow({ r, f, i, t }: { r: MatchResult; f: MatchResult['frames'][nu
         <span className="mh-lv">{f.level[i]}</span>
         {dead && <span className="mh-respawn">{Math.max(0, Math.ceil(f.respawnAt[i] - t))}</span>}
       </div>
+      {p.spells && <div className="mh-spells">{(p.spells as SpellId[]).filter((sp) => SPELLS[sp]).map((sp) => <img key={sp} src={spellIcon(sp)} alt="" title={SPELLS[sp].name} loading="lazy" />)}</div>}
       <div className="mh-info">
         <div className="mh-name"><b>{p.ign}</b><CondMeter playerId={p.playerId} compact /><span className="mh-kda">{f.kills[i]}/{f.deaths[i]}/{f.assists[i]}</span></div>
         <div className="mh-items">{Array.from({ length: 6 }, (_, s) => <ItemSlot key={s} id={items[s]} />)}</div>
@@ -111,15 +113,22 @@ export function MatchScreen() {
     return { blue: of('blue'), red: of('red') }
   }, [r, sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const finished = t >= end
-  const lead = f.teamGold[0] - f.teamGold[1]
   const series = season ? allSeries(season.cal).find((x) => x.id === live?.seriesId) : undefined
   const need = Math.ceil((series?.bestOf ?? 3) / 2)
   const outcome = userTeam ? outcomeOf(r, userTeam, (live?.games ?? []).map((g) => g.winner), series?.bestOf ?? 3) : null
   const seriesWins: [number, number] = [live?.games.filter((g) => g.winner === r.blueTeamId).length ?? 0, live?.games.filter((g) => g.winner === r.redTeamId).length ?? 0]
 
-  const stat = (label: string, a: number | string, b: number | string) => (
-    <div className="flex items-center gap-3 text-sm"><b className="w-14 text-right text-sky-300">{a}</b><span className="w-20 text-center text-xs text-zinc-500">{label}</span><b className="w-14 text-red-300">{b}</b></div>
-  )
+  // broadcast-style versus bar: blue value | label with share bar | red value
+  const stat = (label: string, a: number | string, b: number | string, na = Number(a) || 0, nb = Number(b) || 0) => {
+    const tot = na + nb, pct = tot > 0 ? (na / tot) * 100 : 50
+    return (
+      <div className="mh-vs">
+        <b className="blue">{a}</b>
+        <span className="mid"><small>{label}</small><i style={{ ['--p' as string]: `${pct}%` }} /></span>
+        <b className="red">{b}</b>
+      </div>
+    )
+  }
 
   return (
     <div className="lol mh-wrap" data-bc={bc.theme}>
@@ -149,10 +158,9 @@ export function MatchScreen() {
       <div className="mh-bottom">
         <Card title="글로벌 골드 차이 (블루 − 레드)"><GoldGraph result={r} upTo={t} /></Card>
         <Card title="팀 현황">
-          <div className="space-y-1">
-            {stat('글로벌 골드', k(f.teamGold[0]), k(f.teamGold[1]))}
-            {stat('골드 차', lead >= 0 ? `+${k(lead)}` : '', lead < 0 ? `+${k(-lead)}` : '')}
-            {stat('타워', f.towers[0], f.towers[1])}{stat('드래곤', f.dragons[0], f.dragons[1])}{stat('바론', f.barons[0], f.barons[1])}{stat('유충', f.grubs[0], f.grubs[1])}
+          <div className="mh-vs-list">
+            {stat('글로벌 골드', k(f.teamGold[0]), k(f.teamGold[1]), f.teamGold[0], f.teamGold[1])}
+            {stat('킬', f.teamKills[0], f.teamKills[1])}{stat('타워', f.towers[0], f.towers[1])}{stat('드래곤', f.dragons[0], f.dragons[1])}{stat('전령', f.heralds[0], f.heralds[1])}{stat('바론', f.barons[0], f.barons[1])}{stat('유충', f.grubs[0], f.grubs[1])}
           </div>
         </Card>
         <Card title="이벤트 로그" className="mh-log">
