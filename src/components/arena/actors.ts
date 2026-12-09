@@ -1,5 +1,5 @@
 // The things that move: ten champions (icon discs with name, level and health bar), minions (instanced low-poly shapes), wards, recalls and teleports.
-// Health bars and walk bounce are presentation: the simulation has no hit points, so a champion only loses health in the seconds before a recorded death.
+// Walk hops, sway and attack lunges are presentation only: the simulation has no hit points, so nothing here shows health.
 import * as THREE from 'three'
 import { CHAMP_BY_ID } from '../../data'
 import { BASE, type XY } from '../../engine/mapGeo'
@@ -15,23 +15,17 @@ export interface Actors {
   group: THREE.Group
   /** Positions the camera director and effects read (map 0..1), refreshed by `update`. */
   pos: XY[]
-  /** 0..1 health of each champion, as shown. */
-  hp: number[]
   update(t: number, dt: number): void
   dispose(): void
 }
 
-const barSprite = (color: number, w: number, h: number) => {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ color, transparent: true, depthTest: false })); s.scale.set(w, h, 1); s.center.set(0, 0.5); s.renderOrder = 8
-  return s
-}
+const REACH = 0.075 // map units: champions closer than this to an enemy are fighting
 
 export function buildActors(r: MatchResult): Actors {
   const group = new THREE.Group()
   const owned: { dispose(): void }[] = []
   const own = <T extends { dispose(): void }>(x: T) => (owned.push(x), x)
   const lastT = r.frames[r.frames.length - 1].t
-  const killsOf = r.parts.map((_, i) => r.events.filter((e) => e.type === 'kill' && e.victim === i).map((e) => e.t))
 
   // ---- champions ----
   const ringGeo = own(new THREE.RingGeometry(1.5, 1.9, 28)), padMat = { blue: own(new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.8, side: THREE.DoubleSide })), red: own(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8, side: THREE.DoubleSide })) }
@@ -42,10 +36,8 @@ export function buildActors(r: MatchResult): Actors {
     const d = discSprite(CHAMP_BY_ID[p.champId].icon, 4.4, c); d.group.position.y = CHAMP_Y
     const name = labelSprite(5.2); name.sprite.position.y = CHAMP_Y + 3.9; name.set(p.ign)
     const lvl = labelSprite(2.2); lvl.sprite.position.set(2, CHAMP_Y - 1.8, 0)
-    const barBack = barSprite(0x0a0f18, 4.6, 0.62); barBack.position.set(-2.3, CHAMP_Y - 3, 0)
-    const bar = barSprite(0x56e07a, 4.4, 0.42); bar.position.set(-2.2, CHAMP_Y - 3, 0)
-    g.add(ring, d.group, name.sprite, lvl.sprite, barBack, bar); group.add(g)
-    return { g, d, lvl, bar, ring, side: p.side }
+    g.add(ring, d.group, name.sprite, lvl.sprite); group.add(g)
+    return { g, d, lvl, ring, side: p.side }
   })
 
   // ---- minions: one instanced mesh per side and kind ----
@@ -75,7 +67,7 @@ export function buildActors(r: MatchResult): Actors {
     return { m, beam, e }
   })
 
-  const out: Actors = { group, pos: r.parts.map(() => [0.5, 0.5] as XY), hp: r.parts.map(() => 1), update, dispose: () => owned.forEach((o) => o.dispose()) }
+  const out: Actors = { group, pos: r.parts.map(() => [0.5, 0.5] as XY), update, dispose: () => owned.forEach((o) => o.dispose()) }
   const prev: XY[] = r.parts.map(() => [0.5, 0.5] as XY)
   const tmp = new THREE.Object3D()
 
@@ -86,26 +78,26 @@ export function buildActors(r: MatchResult): Actors {
     r.parts.forEach((p, i) => {
       const c = champs[i], dead = t >= f.deadFrom[i] && t < f.respawnAt[i]
       const [px, pz] = dead ? [BASE[p.side][0] + ((p.idx % 5) - 2) * 0.028 + (p.side === 'blue' ? 0.02 : -0.02), BASE[p.side][1] + (p.side === 'blue' ? -0.05 : 0.05)] : pos[i]
-      c.g.position.set(px * W, 0, pz * W)
-      // a champion is "moving" when it has changed place since the last frame; the disc hops while it walks
+      // a champion is "moving" when it has changed place since the last frame: the disc hops and sways while it walks
       const moved = Math.hypot(pos[i][0] - prev[i][0], pos[i][1] - prev[i][1]) * W
       prev[i] = pos[i]
-      const hop = dead || dt <= 0 || moved > 3 ? 0 : Math.min(1, moved / (dt * 9)) * Math.abs(Math.sin(t * 9 + i)) * 0.7
-      c.d.group.position.y = CHAMP_Y + hop
+      const walk = dead || dt <= 0 || moved > 3 ? 0 : Math.min(1, moved / (dt * 9))
+      // next to an enemy it lunges at it about once a second, then springs back
+      let lx = 0, lz = 0
+      if (!dead) {
+        let best = -1, bd = REACH
+        for (let j = 0; j < pos.length; j++) { if (r.parts[j].side === p.side || (t >= f.deadFrom[j] && t < f.respawnAt[j])) continue; const d = Math.hypot(pos[j][0] - pos[i][0], pos[j][1] - pos[i][1]); if (d < bd) { bd = d; best = j } }
+        if (best >= 0) {
+          const ph = (t * 1.25 + i * 0.37) % 1, k = ph < 0.3 ? Math.sin((ph / 0.3) * Math.PI) : 0
+          const dx = pos[best][0] - pos[i][0], dz = pos[best][1] - pos[i][1], len = Math.hypot(dx, dz) || 1
+          lx = (dx / len) * k * 1.8; lz = (dz / len) * k * 1.8
+        }
+      }
+      c.g.position.set(px * W + lx, 0, pz * W + lz)
+      c.d.group.position.y = CHAMP_Y + walk * Math.abs(Math.sin(t * 9 + i)) * 0.7
+      c.d.sprite.material.rotation = walk * Math.sin(t * 9 + i) * 0.12
       c.d.sprite.material.color.setScalar(dead ? 0.35 : 1); c.ring.visible = true
       c.lvl.set(String(f.level[i]), '#ffe9a8')
-      // health: full, except in the 3 seconds before a death (a fight shows as a quick flicker)
-      const next = killsOf[i].find((kt) => kt >= t && kt - t <= 3)
-      let hp = 1
-      if (next !== undefined) hp = Math.max(0.05, (next - t) / 3)
-      else if (!dead) {
-        let near = false
-        for (let j = 0; j < pos.length && !near; j++) if (r.parts[j].side !== p.side && Math.hypot(pos[j][0] - pos[i][0], pos[j][1] - pos[i][1]) < 0.07) near = true
-        if (near) hp = 0.62 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.1))
-      }
-      if (dead) hp = 0
-      out.hp[i] = hp
-      c.bar.scale.x = Math.max(0.01, 4.4 * hp); (c.bar.material as THREE.SpriteMaterial).color.setHex(hp > 0.5 ? 0x56e07a : hp > 0.25 ? 0xf0c040 : 0xff5a4a)
     })
 
     // minions
