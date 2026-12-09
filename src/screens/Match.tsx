@@ -5,7 +5,7 @@ import { ChampIcon } from '../components/Portraits'
 import { GoldGraph } from '../components/GoldGraph'
 import { KillFeed } from '../components/KillFeed'
 import { ResultBanner, outcomeOf } from '../components/ResultBanner'
-import { Scoreboard } from '../components/Scoreboard'
+import { ScoreboardLck } from '../components/ScoreboardLck'
 import { Minimap } from '../components/Minimap'
 import { MatchIntro } from '../components/MatchIntro'
 import { DRAGON_KEY } from '../components/monsters'
@@ -114,9 +114,7 @@ export function MatchScreen() {
   }, [r, sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const finished = t >= end
   const series = season ? allSeries(season.cal).find((x) => x.id === live?.seriesId) : undefined
-  const need = Math.ceil((series?.bestOf ?? 3) / 2)
   const outcome = userTeam ? outcomeOf(r, userTeam, (live?.games ?? []).map((g) => g.winner), series?.bestOf ?? 3) : null
-  const seriesWins: [number, number] = [live?.games.filter((g) => g.winner === r.blueTeamId).length ?? 0, live?.games.filter((g) => g.winner === r.redTeamId).length ?? 0]
 
   // broadcast-style versus bar: blue value | label with share bar | red value
   const stat = (label: string, a: number | string, b: number | string, na = Number(a) || 0, nb = Number(b) || 0) => {
@@ -133,7 +131,7 @@ export function MatchScreen() {
   return (
     <div className="lol mh-wrap" data-bc={bc.theme}>
       {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} wordmark={bc.wordmark} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
-      <Scoreboard r={r} f={f} t={t} drakes={drakes} wins={seriesWins} need={need} wordmark={bc.wordmark} label={bc.label} game={(live?.games.length ?? 0) + 1} theme={bc.theme} />
+      <ScoreboardLck r={r} f={f} t={t} drakes={drakes} label={bc.label} game={(live?.games.length ?? 0) + 1} />
 
       {finished && outcome && <ResultBanner o={outcome} overlay onClick={() => go('post')} />}
       <div className="mh-controls">
