@@ -96,3 +96,19 @@
 .sbl-buff em.plus { color: #8dffb0; } .sbl-buff em.minus { color: #ff8d9d; }
 .sbl-buff.red { flex-direction: row-reverse; }
 @media (max-width: 900px) { .sbl-team b { font-size: 20px } .sbl-mid b { font-size: 26px } .sbl-chip { display: none } }
+
+/* ---- Worlds / international colours on the same bar: team-colour gradients over deep navy, gold accents, serif team names. Layout, icons and clocks stay as in LCK. ---- */
+[data-bc="intl"] .sb-lck .sbl-top { background: linear-gradient(90deg, color-mix(in srgb, var(--blue, #3b4bd8) 80%, var(--bc-bg)) 0%, var(--bc-bar) 30%, var(--bc-bar) 70%, color-mix(in srgb, var(--red, #d6336c) 80%, var(--bc-bg)) 100%); border: 1px solid var(--bc-line); }
+[data-bc="intl"] .sb-lck .sbl-side.blue { background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 65%, var(--bc-bar)), transparent 85%); }
+[data-bc="intl"] .sb-lck .sbl-side.red { background: linear-gradient(270deg, color-mix(in srgb, var(--tc) 65%, var(--bc-bar)), transparent 85%); }
+[data-bc="intl"] .sb-lck .sbl-mid { background: transparent; }
+[data-bc="intl"] .sb-lck .sbl-team b { font-family: var(--bc-font-head); font-weight: var(--bc-head-weight, 800); text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+[data-bc="intl"] .sb-lck .sbl-side.blue svg, [data-bc="intl"] .sb-lck .sbl-gold svg { color: var(--bc-blue); }
+[data-bc="intl"] .sb-lck .sbl-side.red svg { color: var(--bc-red); }
+[data-bc="intl"] .sb-lck .sbl-side.blue .sbl-tower svg { color: #8e8bff; }
+[data-bc="intl"] .sb-lck .sbl-side.red .sbl-tower svg { color: #ff7fb3; }
+[data-bc="intl"] .sb-lck .sbl-bottom { background: var(--bc-bar-2); border: 1px solid rgba(255,255,255,.08); border-top: 0; }
+[data-bc="intl"] .sb-lck .sbl-role { color: var(--bc-sub); background: color-mix(in srgb, var(--bc-blue) 30%, var(--bc-bg)); box-shadow: inset 0 0 0 2px var(--bc-blue); }
+[data-bc="intl"] .sb-lck .sbl-roles.red .sbl-role { background: color-mix(in srgb, var(--bc-red) 30%, var(--bc-bg)); box-shadow: inset 0 0 0 2px var(--bc-red); }
+[data-bc="intl"] .sb-lck .sbl-role.dead { box-shadow: inset 0 0 0 2px #5a5d70; }
+[data-bc="intl"] .sb-lck .sbl-chip { color: var(--bc-sub); border-bottom: 2px solid var(--bc-accent); }

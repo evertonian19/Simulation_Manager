@@ -50,7 +50,7 @@ export function ScoreboardLck({ r, f, t, drakes, label, game }: { r: MatchResult
     const gold = <span className="sbl-gold"><Coin /><b>{k(f.teamGold[n])}</b>{ahead && <em>+{k(Math.abs(lead))}</em>}</span>
     const team = <span className="sbl-team"><TeamLogo id={id} size={40} /><b>{TEAM_BY_ID[id].short}</b></span>
     return (
-      <div className={`sbl-side ${side}`}>
+      <div className={`sbl-side ${side}`} style={{ ['--tc' as string]: TEAM_BY_ID[id].color }}>
         {side === 'blue' ? <>{team}<span className="sbl-stats">{tow}{gold}</span></> : <><span className="sbl-stats">{gold}{tow}</span>{team}</>}
       </div>
     )
@@ -90,7 +90,7 @@ export function ScoreboardLck({ r, f, t, drakes, label, game }: { r: MatchResult
 
   return (
     <div className="sb sb-lck">
-      <div className="sbl-top">
+      <div className="sbl-top" style={{ ['--blue' as string]: TEAM_BY_ID[r.blueTeamId].color, ['--red' as string]: TEAM_BY_ID[r.redTeamId].color }}>
         {panel('blue')}
         <div className="sbl-mid">
           <b className="blue" key={`b${f.teamKills[0]}`}>{f.teamKills[0]}</b><Wings /><b className="red" key={`r${f.teamKills[1]}`}>{f.teamKills[1]}</b>
