@@ -4,9 +4,8 @@ import * as THREE from 'three'
 import { BASE, CAMPS, LANES, OBJ_POS, towerPos, type XY } from '../../engine/mapGeo'
 import type { Frame, MatchResult } from '../../engine/matchSim'
 import { mmss, objTimers } from '../../engine/objTimers'
-import { WALK_N, WALK_ROWS } from '../../engine/walkMask'
 import { DRAGON_KEY, MONSTER_ART } from '../monsters'
-import { buildStaticMap } from '../battlemap/staticLayer'
+import { buildFoliage, buildTerrain, groundTexture } from './terrain'
 import { shadowGeometry, standeeGeometry, standeeMaterials, standeeTexture, yawToCamera } from './standee'
 
 export const W = 100
@@ -60,30 +59,15 @@ export function buildRift(r: MatchResult): Rift {
   const disposables: { dispose(): void }[] = []
   const own = <T extends { dispose(): void }>(x: T) => (disposables.push(x), x)
 
-  // ground
-  const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(W, W)), own(new THREE.MeshLambertMaterial({ map: own((() => { const t = new THREE.CanvasTexture(buildStaticMap(2048)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t })()) })))
-  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, 0, W / 2)
-  group.add(ground)
+  // ground: smooth height field painted with the real minimap, trees on the walls, stone under the bases
+  const map = own(groundTexture())
+  const terrain = buildTerrain(map, W); own(terrain.geo); own(terrain.mat); group.add(terrain.mesh)
+  const foliage = buildFoliage(W); own(foliage); group.add(foliage.group)
   // a slab under and around the map so the camera never sees the void
-  const floor = new THREE.Mesh(own(new THREE.PlaneGeometry(W * 4, W * 4)), own(new THREE.MeshLambertMaterial({ color: 0x0b120e })))
+  const floor = new THREE.Mesh(own(new THREE.PlaneGeometry(W * 4, W * 4)), own(new THREE.MeshLambertMaterial({ color: 0x1b2a1d })))
   floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, -0.05, W / 2); group.add(floor)
 
-  // jungle walls: every blocked cell is a low-poly rock whose height depends on the cell (no RNG, same every game)
-  const cell = W / WALK_N, blocked: [number, number][] = []
-  WALK_ROWS.forEach((row, y) => { for (let x = 0; x < WALK_N; x++) if (row.charCodeAt(x) !== 49) blocked.push([x, y]) })
-  const rocks = new THREE.InstancedMesh(own(new THREE.BoxGeometry(cell, 1, cell)), own(new THREE.MeshLambertMaterial({ color: 0x2c3a2f, flatShading: true })), blocked.length)
-  const m = new THREE.Matrix4(), col = new THREE.Color()
-  blocked.forEach(([x, y], i) => {
-    const h = 0.9 + ((x * 7 + y * 13) % 5) * 0.45
-    const edge = x === 0 || y === 0 || x === WALK_N - 1 || y === WALK_N - 1
-    m.makeScale(1, edge ? 2.4 : h, 1).setPosition((x + 0.5) * cell, (edge ? 2.4 : h) / 2, (y + 0.5) * cell)
-    rocks.setMatrixAt(i, m)
-    rocks.setColorAt(i, col.setHSL(0.36, 0.2, 0.17 + ((x * 3 + y * 5) % 4) * 0.025))
-  })
-  rocks.instanceMatrix.needsUpdate = true; if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true
-  group.add(rocks)
-
-  group.add(new THREE.HemisphereLight(0xcfe3ff, 0x1c2a20, 1.5))
+  group.add(new THREE.HemisphereLight(0xdcecff, 0x4a5a3a, 1.7))
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-40, 80, 60); group.add(sun)
 
   // structures

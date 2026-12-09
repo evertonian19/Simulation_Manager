@@ -29,12 +29,12 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     const el = host.current!
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
-    renderer.setClearColor(0x070b09)
+    renderer.setClearColor(0x2a3a33)
     renderer.domElement.className = 'ar-canvas'
     el.insertBefore(renderer.domElement, el.firstChild)
 
     const scene = new THREE.Scene()
-    scene.fog = new THREE.Fog(0x070b09, 110, 230)
+    scene.fog = new THREE.Fog(0x2a3a33, 130, 280)
     const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400)
     const controls = new MapControls(camera, renderer.domElement)
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.45; controls.minDistance = 12; controls.maxDistance = 170
