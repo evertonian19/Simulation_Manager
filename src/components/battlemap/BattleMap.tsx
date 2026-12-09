@@ -32,7 +32,7 @@ function firstAtOrAfter(ev: GameEvent[], t: number) {
 }
 
 /** The big match view: a vector map of the whole rift with towers, jungle camps, epic monsters, minion waves and the ten champions gliding along their routes. `timeRef` holds the game clock (s). */
-export function BattleMap({ result, timeRef }: { result: MatchResult; timeRef: { current: number } }) {
+export function BattleMap({ result, timeRef, mini = false, onPick }: { result: MatchResult; timeRef: { current: number }; /** small corner version */ mini?: boolean; /** click on the map: position 0..1 */ onPick?: (p: XY) => void }) {
   const wrap = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const champImgs = useRef<Record<string, HTMLImageElement>>({})
@@ -49,11 +49,11 @@ export function BattleMap({ result, timeRef }: { result: MatchResult; timeRef: {
   // the map fills its container (up to MAX_SIZE) and follows it when the window changes
   useEffect(() => {
     const el = wrap.current!
-    const fit = () => setSize(Math.max(320, Math.min(MAX_SIZE, Math.round(el.clientWidth))))
+    const fit = () => setSize(Math.max(mini ? 120 : 320, Math.min(mini ? 260 : MAX_SIZE, Math.round(el.clientWidth))))
     fit()
     const ro = new ResizeObserver(fit); ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [mini])
 
   useEffect(() => {
     if (!size) return
@@ -254,5 +254,6 @@ export function BattleMap({ result, timeRef }: { result: MatchResult; timeRef: {
     return () => cancelAnimationFrame(raf)
   }, [result, size, timeRef])
 
-  return <div ref={wrap} className="bm-wrap"><canvas ref={cv} className="bm-canvas" /></div>
+  const pick = (e: React.MouseEvent) => { if (!onPick) return; const b = e.currentTarget.getBoundingClientRect(); onPick([(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]) }
+  return <div ref={wrap} className={`bm-wrap ${mini ? 'mini' : ''}`} onClick={pick}><canvas ref={cv} className="bm-canvas" /></div>
 }
