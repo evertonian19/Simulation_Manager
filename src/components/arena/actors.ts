@@ -7,6 +7,8 @@ import type { MatchResult } from '../../engine/matchSim'
 import { champPositions } from '../battlemap/champs'
 import { minionsAt, type MinionKind } from '../battlemap/minions'
 import { MINION_ART } from '../monsters'
+import { MODELS, withModel } from './models'
+import { lanePaths } from '../../engine/mapGeo'
 import { shadowGeometry, standeeGeometry, standeeMaterials, yawToCamera } from './standee'
 import { W, discSprite, labelSprite, world } from './scene'
 
@@ -49,6 +51,23 @@ export function buildActors(r: MatchResult): Actors {
   for (const side of ['blue', 'red'] as const) for (const kind of ['melee', 'caster', 'cannon'] as const) {
     const im = new THREE.InstancedMesh(standeeGeometry(), standeeMaterials(MINION_ART[side][kind], side === 'blue' ? 0x2f86e0 : 0xd8384c), CAP)
     im.count = 0; im.frustumCulled = false; group.add(im); mm[`${side}-${kind}`] = im
+  }
+  // the same minions as real game models once those have loaded (the standees above show until then)
+  const mmModel: Record<string, THREE.InstancedMesh | undefined> = {}
+  const modelKey = (side: string, kind: string) => `${kind}${side === 'blue' ? 'Blue' : 'Red'}`
+  for (const side of ['blue', 'red'] as const) for (const kind of ['melee', 'caster', 'cannon'] as const) {
+    const key = modelKey(side, kind)
+    if (MODELS[key]) withModel(key, (mod) => { const im = new THREE.InstancedMesh(mod.geometry, own(new THREE.MeshLambertMaterial({ map: mod.map, emissive: 0x181818 })), CAP); im.count = 0; im.frustumCulled = false; group.add(im); mmModel[`${side}-${kind}`] = im })
+  }
+  /** Direction a minion marches: along its lane towards the enemy base. */
+  const heading = (lane: 'TOP' | 'MID' | 'BOT', x: number, y: number): number => {
+    const pts = lanePaths[lane]; let best = Infinity, ang = 0
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1
+      const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), d = Math.hypot(x - ax - u * dx, y - ay - u * dy)
+      if (d < best) { best = d; ang = Math.atan2(dx, dy) }
+    }
+    return ang
   }
   const shadows = new THREE.InstancedMesh(shadowGeometry(), own(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false })), CAP * 6)
   shadows.count = 0; shadows.frustumCulled = false; shadows.renderOrder = 1; group.add(shadows)
@@ -110,10 +129,23 @@ export function buildActors(r: MatchResult): Actors {
     let ns = 0
     const list = minionsAt(r, t)
     list.forEach((m, n) => {
-      const key = `${m.side}-${m.kind}`, im = mm[key], i = counts[key]
+      const key = `${m.side}-${m.kind}`, x = m.x * W, z = m.y * W, rad = SIZE[m.kind], model = mmModel[key]
+      if (model) {
+        const i = counts[key]; if (i >= CAP) return
+        counts[key] = i + 1
+        const ph = t * (m.walking ? 7 : 11) + n * 1.7, hop = m.walking ? Math.abs(Math.sin(ph)) * 0.25 : 0, sq = m.walking ? 0 : Math.sin(ph) * 0.08
+        const face = heading(m.lane, m.x, m.y)
+        // marching: bounce and a little roll; fighting: lean into the blow
+        tmp.position.set(x, hop, z)
+        tmp.rotation.set(m.walking ? 0 : Math.max(0, Math.sin(ph)) * 0.25, face + (MODELS[modelKey(m.side, m.kind)].yaw ?? 0), Math.sin(ph) * (m.walking ? 0.1 : 0.04), 'YXZ')
+        tmp.scale.set(1 - sq, 1 + sq, 1 - sq)
+        tmp.updateMatrix(); model.setMatrixAt(i, tmp.matrix)
+        tmp.position.set(x, 0.07, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(rad * (0.9 - hop * 0.5)); tmp.updateMatrix(); shadows.setMatrixAt(ns++, tmp.matrix)
+        return
+      }
+      const im = mm[key], i = counts[key]
       if (i >= CAP) return
       counts[key] = i + 1
-      const rad = SIZE[m.kind], x = m.x * W, z = m.y * W
       // walking minions hop and sway; the ones trading blows squash and stretch twice as fast
       const ph = t * (m.walking ? 7 : 11) + n * 1.7, hop = Math.abs(Math.sin(ph)) * (m.walking ? 0.35 : 0.2), sq = m.walking ? 0 : Math.sin(ph) * 0.1
       tmp.position.set(x, rad * 0.72 + 0.1 + hop, z)
@@ -123,7 +155,10 @@ export function buildActors(r: MatchResult): Actors {
       tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix)
       tmp.position.set(x, 0.07, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(rad * (0.9 - hop * 0.5)); tmp.updateMatrix(); shadows.setMatrixAt(ns++, tmp.matrix)
     })
-    for (const k in mm) { mm[k].count = counts[k]; mm[k].instanceMatrix.needsUpdate = true }
+    for (const k in mm) {
+      const model = mmModel[k]
+      if (model) { model.count = counts[k]; model.instanceMatrix.needsUpdate = true; mm[k].count = 0 } else { mm[k].count = counts[k]; mm[k].instanceMatrix.needsUpdate = true }
+    }
     shadows.count = ns; shadows.instanceMatrix.needsUpdate = true
 
     // wards, recalls, teleports
