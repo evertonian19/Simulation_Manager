@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DDRAGON_VERSION, SEASON } from '../data'
 import { CondMeter } from '../components/Condition'
 import { ChampIcon } from '../components/Portraits'
@@ -6,7 +6,7 @@ import { GoldGraph } from '../components/GoldGraph'
 import { KillFeed } from '../components/KillFeed'
 import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { ScoreboardLck } from '../components/ScoreboardLck'
-import { Arena3D } from '../components/arena/Arena3D'
+const Arena3D = lazy(() => import('../components/arena/Arena3D').then((m) => ({ default: m.Arena3D })))
 import { MatchIntro } from '../components/MatchIntro'
 import { DRAGON_KEY } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
@@ -145,7 +145,7 @@ export function MatchScreen() {
         <div className="mh-panel">{[0, 1, 2, 3, 4].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
         <div className="mh-center">
           <div className="mh-map">
-            <Arena3D result={r} timeRef={timeRef} />
+            <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} /></Suspense>
             <KillFeed r={r} t={t} speed={speed} />
           </div>
           {banner && <div key={banner.key} className={`mh-banner ${banner.side} ${banner.epic ? 'epic' : ''}`}>{banner.text}</div>}
