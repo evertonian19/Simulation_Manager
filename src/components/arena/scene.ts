@@ -5,6 +5,7 @@ import { BASE, CAMPS, LANES, OBJ_POS, towerPos, type XY } from '../../engine/map
 import type { Frame, MatchResult } from '../../engine/matchSim'
 import { mmss, objTimers } from '../../engine/objTimers'
 import { DRAGON_KEY, MONSTER_ART } from '../monsters'
+import { MODELS, withModel } from './models'
 import { buildFoliage, buildTerrain, groundTexture } from './terrain'
 import { shadowGeometry, standeeGeometry, standeeMaterials, standeeTexture, yawToCamera } from './standee'
 
@@ -122,10 +123,37 @@ export function buildRift(r: MatchResult): Rift {
     o.mesh.rotation.set(LEAN, yaw, 0, 'YXZ'); o.mesh.scale.setScalar(Math.max(0.001, rad * k)); o.mesh.position.y = rad * k * 0.72 + 0.1 + bob
     o.shadow.scale.setScalar(Math.max(0.001, rad * k * 0.9))
   }
+  // the real game model of a monster once it has loaded (the standee above is what shows until then, or if the file cannot be had)
+  const MINIS: Record<string, [number, number, number][]> = { wolves: [[-1.9, 1.2, 0.6], [1.9, 1.0, 0.6]], raptors: [[-2, 1, 0.5], [2, 1.2, 0.5], [-1.2, -1.8, 0.45], [1.4, -1.7, 0.45]], krugs: [[2.2, 0.8, 0.55]] }
+  interface Mon { st: ReturnType<typeof mkStanding>; bodies: Map<string, { g: THREE.Group; mat: THREE.MeshLambertMaterial }>; cur: string; parent: THREE.Group }
+  const monKey = (m: Mon, key: string) => {
+    m.cur = key
+    if (m.bodies.has(key) || !MODELS[key]) return
+    withModel(key, (mod) => {
+      if (m.bodies.has(key)) return
+      const mat = own(new THREE.MeshLambertMaterial({ map: mod.map, emissive: 0x1c1c1c })), g = new THREE.Group()
+      g.add(new THREE.Mesh(mod.geometry, mat))
+      for (const [x, z, sc] of MINIS[key] ?? []) { const mi = new THREE.Mesh(mod.geometry, mat); mi.position.set(x, 0, z); mi.scale.setScalar(sc); mi.rotation.y = x * 0.7; g.add(mi) }
+      g.visible = false; m.parent.add(g); m.bodies.set(key, { g, mat })
+    })
+  }
+  const mkMon = (key: string, rim: number, parent: THREE.Group): Mon => { const m: Mon = { st: mkStanding(MONSTER_ART[key], rim, parent), bodies: new Map(), cur: key, parent }; monKey(m, key); return m }
+  /** Shows the model (or the standee while there is none). `k` is size, `bob` lifts it, `walk` sways it a little. */
+  const monPose = (m: Mon, rad: number, k: number, bob: number, up: boolean, t: number, seed: number, wx: number, wz: number, cam: THREE.Vector3) => {
+    m.bodies.forEach((b) => { b.g.visible = false })
+    const body = m.bodies.get(m.cur)
+    if (!body) { (m.st.mats[1] as THREE.MeshLambertMaterial).color.setScalar(up ? 1 : 0.3); pose(m.st, rad, k, bob, wx, wz, cam); return }
+    m.st.mesh.visible = false
+    const size = MODELS[m.cur].size
+    body.g.visible = k > 0.01; body.mat.color.setScalar(up ? 1 : 0.3)
+    body.g.scale.setScalar(Math.max(0.001, k)); body.g.position.y = bob
+    body.g.rotation.set(Math.sin(t * 1.7 + seed) * 0.03, yawToCamera(wx, wz, cam.x, cam.z) + (MODELS[m.cur].yaw ?? 0) + Math.sin(t * 0.8 + seed) * 0.12, Math.sin(t * 1.3 + seed * 2) * 0.03, 'YXZ')
+    m.st.shadow.visible = k > 0.01; m.st.shadow.scale.setScalar(Math.max(0.001, size * 0.42 * k))
+  }
   const camps = CAMPS.map((c, i) => {
     const big = c.kind === 'blue' || c.kind === 'red', ring = c.side === 'blue' ? BLUE : c.side === 'red' ? RED : 0x7fd8ff
     const g = new THREE.Group(); g.position.copy(world(c.pos))
-    const st = mkStanding(MONSTER_ART[c.kind], ring, g)
+    const st = mkMon(c.kind, ring, g)
     const rad = big ? 2.6 : c.kind === 'scuttle' ? 1.9 : 2.0
     const lb = labelSprite(3.4); lb.sprite.position.y = rad * 2 + 1.2
     g.add(lb.sprite); group.add(g)
@@ -133,7 +161,7 @@ export function buildRift(r: MatchResult): Rift {
   })
   const pit = (p: XY, ring: number) => {
     const g = new THREE.Group(); g.position.copy(world(p))
-    const st = mkStanding(MONSTER_ART.grub, ring, g)
+    const st = mkMon('grub', ring, g)
     const lb = labelSprite(4.5); lb.sprite.position.y = 12
     g.add(lb.sprite); group.add(g)
     return { g, st, lb, url: '' }
@@ -141,12 +169,12 @@ export function buildRift(r: MatchResult): Rift {
   const dragonPit = pit(OBJ_POS.dragon, 0xc8aa6e), baronPit = pit(OBJ_POS.baron, 0xa35cff)
   const PIT_RAD: Record<string, number> = { baron: 5.6, herald: 3.6, grub: 2.2, elder: 5.0, fire: 4.6, earth: 4.6, water: 4.6, air: 4.6, hextech: 4.6, chemtech: 4.6 }
   const setPit = (o: ReturnType<typeof pit>, key: string, up: boolean, t: number, cam: THREE.Vector3, seed: number) => {
-    if (o.url !== key) { o.url = key; (o.st.mats[1] as THREE.MeshLambertMaterial).map = standeeTexture(MONSTER_ART[key]); o.st.mats[1].needsUpdate = true }
-    ;(o.st.mats[1] as THREE.MeshLambertMaterial).color.setScalar(up ? 1 : 0.3)
+    if (o.url !== key) { o.url = key; (o.st.st.mats[1] as THREE.MeshLambertMaterial).map = standeeTexture(MONSTER_ART[key]); o.st.st.mats[1].needsUpdate = true; monKey(o.st, key) }
     // up: slow breathing and now and then a roar (a bigger swell); down: the dim silhouette of what comes next
     const roar = up ? Math.max(0, Math.sin(t * 0.9 + seed)) ** 6 * 0.18 : 0
     const k = (up ? 1 + 0.03 * Math.sin(t * 2 + seed) + roar : 0.62), bob = up ? 0.25 + 0.2 * Math.sin(t * 1.6 + seed) : 0
-    pose(o.st, PIT_RAD[key] ?? 4, k, bob, o.g.position.x, o.g.position.z, cam)
+    monPose(o.st, PIT_RAD[key] ?? 4, k, bob, up, t, seed, o.g.position.x, o.g.position.z, cam)
+    if (o.st.bodies.has(key)) o.st.st.mesh.visible = false
   }
 
   let spin = 0
@@ -166,8 +194,9 @@ export function buildRift(r: MatchResult): Rift {
         if (c.pop > 0) c.pop = Math.max(0, c.pop - 0.016)
         const popK = c.pop > 0 ? 1 - Math.cos((1 - c.pop / 0.7) * Math.PI * 1.5) * Math.exp(-(1 - c.pop / 0.7) * 2.5) : 1
         const k = up ? popK * (1 + 0.04 * Math.sin(t * 2.2 + c.i)) : 0.5
-        ;(c.st.mats[1] as THREE.MeshLambertMaterial).color.setScalar(up ? 1 : 0.3)
-        pose(c.st, c.rad, k, up ? 0.15 + 0.18 * Math.abs(Math.sin(t * 1.8 + c.i * 1.3)) : 0, c.g.position.x, c.g.position.z, cam)
+        // a camp that is up stands (a hop now and then); one that is cleared shows nothing but its timer
+        const hop = up ? 0.12 + 0.16 * Math.abs(Math.sin(t * 1.8 + c.i * 1.3)) ** 3 : 0
+        monPose(c.st, c.rad, up ? popK : c.st.bodies.has(c.st.cur) ? 0 : k, hop, up, t, c.i, c.g.position.x, c.g.position.z, cam)
         c.lb.set(!up && rem < 400 && (big || kind === 'scuttle') ? mmss(rem) : '', '#e8e2d0')
       }
       const tm = objTimers(r, t)
