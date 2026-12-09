@@ -7,7 +7,6 @@
 /* ---- main: player panels around the minimap ---- */
 .mh-main { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(250px, 300px); gap: 10px; align-items: start; }
 .mh-center { position: relative; display: flex; justify-content: center; }
-.mm-canvas { border: 1px solid var(--gold-dim); box-shadow: 0 0 0 1px rgba(200, 170, 110, 0.15), 0 0 30px rgba(0, 0, 0, 0.6); background: #06101a; }
 .mh-panel { display: flex; flex-direction: column; gap: 6px; }
 .mh-row { display: flex; gap: 8px; padding: 7px 8px; border: 1px solid var(--bc-line, #2a2418); border-radius: var(--bc-radius, 0); background: linear-gradient(180deg, var(--bc-panel-2, rgba(9, 20, 40, 0.92)), var(--bc-panel, rgba(1, 10, 19, 0.96))); transition: opacity 0.2s; }
 .mh-row.blue { border-left: 3px solid var(--bc-blue, #3b9cff); }

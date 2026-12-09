@@ -44,7 +44,7 @@ export function minionsAt(r: MatchResult, t: number): Minion[] {
       const extra = count - alive.length // piles can hold more than one wave
       const dir = side === 'blue' ? -1 : 1
       const total = count
-      for (let i = 0; i < total; i++) {
+      for (let i = 0; i < Math.min(total, 16); i++) { // a long pile is drawn as its first 16 so lanes stay readable
         const kind = i < extra ? 'melee' : alive[i - extra]
         const p = front + dir * (0.012 + SPACING * Math.floor(i / 2))
         const [x, y] = at(lane, p, (i % 2 === 0 ? 1 : -1) * SIDE_STEP)

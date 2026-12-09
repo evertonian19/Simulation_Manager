@@ -6,7 +6,7 @@ import { GoldGraph } from '../components/GoldGraph'
 import { KillFeed } from '../components/KillFeed'
 import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { ScoreboardLck } from '../components/ScoreboardLck'
-import { Minimap } from '../components/Minimap'
+import { BattleMap } from '../components/battlemap/BattleMap'
 import { MatchIntro } from '../components/MatchIntro'
 import { DRAGON_KEY } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
@@ -145,7 +145,7 @@ export function MatchScreen() {
         <div className="mh-panel">{[0, 1, 2, 3, 4].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
         <div className="mh-center">
           <div className="mh-map">
-            <Minimap result={r} timeRef={timeRef} size={640} />
+            <BattleMap result={r} timeRef={timeRef} />
             <KillFeed r={r} t={t} speed={speed} />
           </div>
           {banner && <div key={banner.key} className={`mh-banner ${banner.side} ${banner.epic ? 'epic' : ''}`}>{banner.text}</div>}
