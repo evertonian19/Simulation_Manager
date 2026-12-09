@@ -1,7 +1,7 @@
 // Effects that make the fights feel alive: auto-attack projectiles between champions that stand next to each other, sparks on every hit,
 // kill bursts with floating text, falling structures and epic-monster shock rings. Pure presentation: it only reads the finished match.
 import * as THREE from 'three'
-import type { XY } from '../../engine/mapGeo'
+import { CAMPS, type XY } from '../../engine/mapGeo'
 import type { GameEvent, MatchResult } from '../../engine/matchSim'
 import { W, labelSprite } from './scene'
 import { CHAMP_Y } from './actors'
@@ -67,6 +67,7 @@ export function buildFx(r: MatchResult): Fx {
   const kills = events.filter((e) => e.type === 'kill')
   const fightsNow = new Map<number, number>() // champion index -> next attack time
   let prevT = -1
+  const campWasUp: boolean[] = CAMPS.map(() => true)
 
   const onEvent = (e: GameEvent) => {
     const x = e.x * W, z = e.y * W, col = e.side === 'blue' ? BLUE : RED
@@ -89,6 +90,13 @@ export function buildFx(r: MatchResult): Fx {
     // events crossed since the last frame (a jump in time must not replay a whole game of effects)
     if (prevT >= 0 && t > prevT && t - prevT < 2) for (const e of events) if (e.t > prevT && e.t <= t) onEvent(e)
     if (!moving) fightsNow.clear()
+    // a jungle camp that was up and is now cleared bursts into sparks (only when the clock runs normally, so a skip does not fire all of them)
+    const fr = r.frames[Math.min(r.frames.length - 1, Math.floor(t / 10))]
+    CAMPS.forEach((c, i) => {
+      const up = fr.campUp[i] <= t
+      if (campWasUp[i] && !up && moving && t - prevT < 2) { const big = c.kind === 'blue' || c.kind === 'red'; emit(c.pos[0] * W, 3, c.pos[1] * W, big ? 60 : 30, c.side === 'blue' ? BLUE : c.side === 'red' ? RED : WHITE, 10, 0.8, 4) }
+      campWasUp[i] = up
+    })
 
     // auto-attacks: every living champion next to an enemy shoots (ranged) or hits (melee) about once a second
     if (moving && t - prevT < 2) {

@@ -6,6 +6,8 @@ import { BASE, type XY } from '../../engine/mapGeo'
 import type { MatchResult } from '../../engine/matchSim'
 import { champPositions } from '../battlemap/champs'
 import { minionsAt, type MinionKind } from '../battlemap/minions'
+import { MINION_ART } from '../monsters'
+import { shadowGeometry, standeeGeometry, standeeMaterials, yawToCamera } from './standee'
 import { W, discSprite, labelSprite, world } from './scene'
 
 const BLUE = 0x3b9cff, RED = 0xff4d5e
@@ -15,7 +17,7 @@ export interface Actors {
   group: THREE.Group
   /** Positions the camera director and effects read (map 0..1), refreshed by `update`. */
   pos: XY[]
-  update(t: number, dt: number): void
+  update(t: number, dt: number, cam: THREE.Vector3): void
   dispose(): void
 }
 
@@ -40,14 +42,16 @@ export function buildActors(r: MatchResult): Actors {
     return { g, d, lvl, ring, side: p.side }
   })
 
-  // ---- minions: one instanced mesh per side and kind ----
-  const geos: Record<MinionKind, THREE.BufferGeometry> = { melee: own(new THREE.CapsuleGeometry(0.28, 0.5, 3, 6)), caster: own(new THREE.ConeGeometry(0.34, 0.95, 6)), cannon: own(new THREE.BoxGeometry(0.85, 0.7, 0.85)) }
+  // ---- minions: real minion portraits on image standees, one instanced mesh per side and kind ----
   const CAP = 600
+  const SIZE: Record<MinionKind, number> = { melee: 1.0, caster: 0.9, cannon: 1.3 } // disc radius in world units
   const mm = {} as Record<string, THREE.InstancedMesh>
   for (const side of ['blue', 'red'] as const) for (const kind of ['melee', 'caster', 'cannon'] as const) {
-    const im = new THREE.InstancedMesh(geos[kind], own(new THREE.MeshLambertMaterial({ color: side === 'blue' ? 0x4aa8ff : 0xff5a6c, emissive: side === 'blue' ? 0x0a2a55 : 0x55101a, flatShading: true })), CAP)
+    const im = new THREE.InstancedMesh(standeeGeometry(), standeeMaterials(MINION_ART[side][kind], side === 'blue' ? 0x2f86e0 : 0xd8384c), CAP)
     im.count = 0; im.frustumCulled = false; group.add(im); mm[`${side}-${kind}`] = im
   }
+  const shadows = new THREE.InstancedMesh(shadowGeometry(), own(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false })), CAP * 6)
+  shadows.count = 0; shadows.frustumCulled = false; shadows.renderOrder = 1; group.add(shadows)
 
   // ---- wards, recalls, teleports ----
   const wardMat = { blue: own(new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.12, side: THREE.DoubleSide })), red: own(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.12, side: THREE.DoubleSide })) }
@@ -71,7 +75,7 @@ export function buildActors(r: MatchResult): Actors {
   const prev: XY[] = r.parts.map(() => [0.5, 0.5] as XY)
   const tmp = new THREE.Object3D()
 
-  function update(tIn: number, dt: number) {
+  function update(tIn: number, dt: number, cam: THREE.Vector3) {
     const t = Math.min(tIn, lastT), f = r.frames[Math.min(r.frames.length - 1, Math.floor(t / 10))]
     const pos = champPositions(r, t)
     pos.forEach((p, i) => { out.pos[i] = p })
@@ -103,16 +107,24 @@ export function buildActors(r: MatchResult): Actors {
     // minions
     const counts: Record<string, number> = {}
     for (const k in mm) counts[k] = 0
+    let ns = 0
     const list = minionsAt(r, t)
     list.forEach((m, n) => {
       const key = `${m.side}-${m.kind}`, im = mm[key], i = counts[key]
       if (i >= CAP) return
       counts[key] = i + 1
-      const bounce = Math.abs(Math.sin(t * 7 + n * 1.7)) * 0.25
-      tmp.position.set(m.x * W, (m.kind === 'cannon' ? 0.45 : 0.75) + bounce, m.y * W); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1.25)
+      const rad = SIZE[m.kind], x = m.x * W, z = m.y * W
+      // walking minions hop and sway; the ones trading blows squash and stretch twice as fast
+      const ph = t * (m.walking ? 7 : 11) + n * 1.7, hop = Math.abs(Math.sin(ph)) * (m.walking ? 0.35 : 0.2), sq = m.walking ? 0 : Math.sin(ph) * 0.1
+      tmp.position.set(x, rad * 0.72 + 0.1 + hop, z)
+      // stands up but leans back towards the camera so the picture can be read from above
+      tmp.rotation.set(-0.8, yawToCamera(x, z, cam.x, cam.z), Math.sin(ph) * (m.walking ? 0.14 : 0.06), 'YXZ')
+      tmp.scale.set(rad * (1 - sq), rad * (1 + sq), rad)
       tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix)
+      tmp.position.set(x, 0.07, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(rad * (0.9 - hop * 0.5)); tmp.updateMatrix(); shadows.setMatrixAt(ns++, tmp.matrix)
     })
     for (const k in mm) { mm[k].count = counts[k]; mm[k].instanceMatrix.needsUpdate = true }
+    shadows.count = ns; shadows.instanceMatrix.needsUpdate = true
 
     // wards, recalls, teleports
     for (const w of wards) {

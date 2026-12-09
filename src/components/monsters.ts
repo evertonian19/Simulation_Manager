@@ -33,3 +33,9 @@ export const STRUCT_ART: Record<string, string> = {
 }
 /** Korean drake name (engine) -> portrait key. */
 export const DRAGON_KEY: Record<string, string> = { 화염: 'fire', 대지: 'earth', 바다: 'water', 바람: 'air', 마법공학: 'hextech', 화학공학: 'chemtech' }
+
+/** Real minion HUD portraits: blue side = order, red side = chaos; one per kind. */
+export const MINION_ART: Record<'blue' | 'red', Record<'melee' | 'caster' | 'cannon', string>> = {
+  blue: { melee: `${CH}/sru_orderminionmelee/hud/bluemelee_circle.png`, caster: `${CH}/sru_orderminionranged/hud/bluerange_circle.png`, cannon: `${CH}/sru_orderminionsiege/hud/bluemechcannon_circle.png` },
+  red: { melee: `${CH}/sru_chaosminionmelee/hud/redmelee_circle.png`, caster: `${CH}/sru_chaosminionranged/hud/redrange_circle.png`, cannon: `${CH}/sru_chaosminionsiege/hud/redmechcannon_circle.png` },
+}
