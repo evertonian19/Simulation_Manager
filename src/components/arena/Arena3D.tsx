@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import type { MatchResult } from '../../engine/matchSim'
 import { BattleMap } from '../battlemap/BattleMap'
+import { buildActors } from './actors'
 import { W, buildRift } from './scene'
 import '../../styles/arena.css'
 
@@ -31,21 +32,24 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     controls.update()
 
     const rift = buildRift(result); scene.add(rift.group)
+    const actors = buildActors(result); scene.add(actors.group)
 
     const fit = () => { const w = Math.max(200, el.clientWidth), h = Math.max(200, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
     fit(); const ro = new ResizeObserver(fit); ro.observe(el)
 
     const lastT = result.frames[result.frames.length - 1].t
-    let raf = 0
+    let raf = 0, prevNow = performance.now()
     const loop = () => {
+      const now = performance.now(), dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now
       const t = Math.min(timeRef.current, lastT), f = result.frames[Math.min(result.frames.length - 1, Math.floor(t / 10))]
       rift.update(f, t)
+      actors.update(t, dt)
       controls.update()
       renderer.render(scene, camera)
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); rift.dispose(); renderer.dispose(); renderer.domElement.remove() }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); rift.dispose(); actors.dispose(); renderer.dispose(); renderer.domElement.remove() }
   }, [ok, result, timeRef])
 
   if (!ok) return <BattleMap result={result} timeRef={timeRef} />

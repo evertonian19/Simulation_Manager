@@ -1,0 +1,150 @@
+// The things that move: ten champions (icon discs with name, level and health bar), minions (instanced low-poly shapes), wards, recalls and teleports.
+// Health bars and walk bounce are presentation: the simulation has no hit points, so a champion only loses health in the seconds before a recorded death.
+import * as THREE from 'three'
+import { CHAMP_BY_ID } from '../../data'
+import { BASE, type XY } from '../../engine/mapGeo'
+import type { MatchResult } from '../../engine/matchSim'
+import { champPositions } from '../battlemap/champs'
+import { minionsAt, type MinionKind } from '../battlemap/minions'
+import { W, discSprite, labelSprite, world } from './scene'
+
+const BLUE = 0x3b9cff, RED = 0xff4d5e
+export const CHAMP_Y = 4.2
+
+export interface Actors {
+  group: THREE.Group
+  /** Positions the camera director and effects read (map 0..1), refreshed by `update`. */
+  pos: XY[]
+  /** 0..1 health of each champion, as shown. */
+  hp: number[]
+  update(t: number, dt: number): void
+  dispose(): void
+}
+
+const barSprite = (color: number, w: number, h: number) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ color, transparent: true, depthTest: false })); s.scale.set(w, h, 1); s.center.set(0, 0.5); s.renderOrder = 8
+  return s
+}
+
+export function buildActors(r: MatchResult): Actors {
+  const group = new THREE.Group()
+  const owned: { dispose(): void }[] = []
+  const own = <T extends { dispose(): void }>(x: T) => (owned.push(x), x)
+  const lastT = r.frames[r.frames.length - 1].t
+  const killsOf = r.parts.map((_, i) => r.events.filter((e) => e.type === 'kill' && e.victim === i).map((e) => e.t))
+
+  // ---- champions ----
+  const ringGeo = own(new THREE.RingGeometry(1.5, 1.9, 28)), padMat = { blue: own(new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.8, side: THREE.DoubleSide })), red: own(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8, side: THREE.DoubleSide })) }
+  const champs = r.parts.map((p) => {
+    const c = p.side === 'blue' ? BLUE : RED
+    const g = new THREE.Group()
+    const ring = new THREE.Mesh(ringGeo, padMat[p.side]); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08
+    const d = discSprite(CHAMP_BY_ID[p.champId].icon, 4.4, c); d.group.position.y = CHAMP_Y
+    const name = labelSprite(5.2); name.sprite.position.y = CHAMP_Y + 3.9; name.set(p.ign)
+    const lvl = labelSprite(2.2); lvl.sprite.position.set(2, CHAMP_Y - 1.8, 0)
+    const barBack = barSprite(0x0a0f18, 4.6, 0.62); barBack.position.set(-2.3, CHAMP_Y - 3, 0)
+    const bar = barSprite(0x56e07a, 4.4, 0.42); bar.position.set(-2.2, CHAMP_Y - 3, 0)
+    g.add(ring, d.group, name.sprite, lvl.sprite, barBack, bar); group.add(g)
+    return { g, d, lvl, bar, ring, side: p.side }
+  })
+
+  // ---- minions: one instanced mesh per side and kind ----
+  const geos: Record<MinionKind, THREE.BufferGeometry> = { melee: own(new THREE.CapsuleGeometry(0.28, 0.5, 3, 6)), caster: own(new THREE.ConeGeometry(0.34, 0.95, 6)), cannon: own(new THREE.BoxGeometry(0.85, 0.7, 0.85)) }
+  const CAP = 600
+  const mm = {} as Record<string, THREE.InstancedMesh>
+  for (const side of ['blue', 'red'] as const) for (const kind of ['melee', 'caster', 'cannon'] as const) {
+    const im = new THREE.InstancedMesh(geos[kind], own(new THREE.MeshLambertMaterial({ color: side === 'blue' ? 0x4aa8ff : 0xff5a6c, emissive: side === 'blue' ? 0x0a2a55 : 0x55101a, flatShading: true })), CAP)
+    im.count = 0; im.frustumCulled = false; group.add(im); mm[`${side}-${kind}`] = im
+  }
+
+  // ---- wards, recalls, teleports ----
+  const wardMat = { blue: own(new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.12, side: THREE.DoubleSide })), red: own(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.12, side: THREE.DoubleSide })) }
+  const wardGeo = own(new THREE.CircleGeometry(5.5, 24)), wardPost = own(new THREE.CylinderGeometry(0.15, 0.15, 1.6, 6))
+  const wards = (r.wards ?? []).map((w) => {
+    const g = new THREE.Group(); g.position.copy(world(w.at))
+    const disc = new THREE.Mesh(wardGeo, wardMat[w.side]); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.06
+    const post = new THREE.Mesh(wardPost, own(new THREE.MeshBasicMaterial({ color: w.control ? 0xff4fd8 : 0xf5e66a }))); post.position.y = 0.8
+    g.add(disc, post); g.visible = false; group.add(g); return { g, w }
+  })
+  const recallGeo = own(new THREE.CylinderGeometry(1.8, 1.8, 1, 20, 1, true)), recallMat = own(new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
+  const recalls = (r.recalls ?? []).map((rc) => { const m = new THREE.Mesh(recallGeo, recallMat); m.visible = false; group.add(m); return { m, rc } })
+  const tpRing = own(new THREE.RingGeometry(1.4, 1.9, 24)), tpMat = own(new THREE.MeshBasicMaterial({ color: 0xbe78ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }))
+  const tps = r.events.filter((e) => e.type === 'tp' && e.from && e.dur !== undefined).map((e) => {
+    const m = new THREE.Mesh(tpRing, tpMat); m.rotation.x = -Math.PI / 2; m.visible = false; group.add(m)
+    const beam = new THREE.Mesh(own(new THREE.CylinderGeometry(0.25, 0.25, 1, 6)), own(new THREE.MeshBasicMaterial({ color: 0xe1bfff }))); beam.visible = false; group.add(beam)
+    return { m, beam, e }
+  })
+
+  const out: Actors = { group, pos: r.parts.map(() => [0.5, 0.5] as XY), hp: r.parts.map(() => 1), update, dispose: () => owned.forEach((o) => o.dispose()) }
+  const prev: XY[] = r.parts.map(() => [0.5, 0.5] as XY)
+  const tmp = new THREE.Object3D()
+
+  function update(tIn: number, dt: number) {
+    const t = Math.min(tIn, lastT), f = r.frames[Math.min(r.frames.length - 1, Math.floor(t / 10))]
+    const pos = champPositions(r, t)
+    pos.forEach((p, i) => { out.pos[i] = p })
+    r.parts.forEach((p, i) => {
+      const c = champs[i], dead = t >= f.deadFrom[i] && t < f.respawnAt[i]
+      const [px, pz] = dead ? [BASE[p.side][0] + ((p.idx % 5) - 2) * 0.028 + (p.side === 'blue' ? 0.02 : -0.02), BASE[p.side][1] + (p.side === 'blue' ? -0.05 : 0.05)] : pos[i]
+      c.g.position.set(px * W, 0, pz * W)
+      // a champion is "moving" when it has changed place since the last frame; the disc hops while it walks
+      const moved = Math.hypot(pos[i][0] - prev[i][0], pos[i][1] - prev[i][1]) * W
+      prev[i] = pos[i]
+      const hop = dead || dt <= 0 || moved > 3 ? 0 : Math.min(1, moved / (dt * 9)) * Math.abs(Math.sin(t * 9 + i)) * 0.7
+      c.d.group.position.y = CHAMP_Y + hop
+      c.d.sprite.material.color.setScalar(dead ? 0.35 : 1); c.ring.visible = true
+      c.lvl.set(String(f.level[i]), '#ffe9a8')
+      // health: full, except in the 3 seconds before a death (a fight shows as a quick flicker)
+      const next = killsOf[i].find((kt) => kt >= t && kt - t <= 3)
+      let hp = 1
+      if (next !== undefined) hp = Math.max(0.05, (next - t) / 3)
+      else if (!dead) {
+        let near = false
+        for (let j = 0; j < pos.length && !near; j++) if (r.parts[j].side !== p.side && Math.hypot(pos[j][0] - pos[i][0], pos[j][1] - pos[i][1]) < 0.07) near = true
+        if (near) hp = 0.62 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.1))
+      }
+      if (dead) hp = 0
+      out.hp[i] = hp
+      c.bar.scale.x = Math.max(0.01, 4.4 * hp); (c.bar.material as THREE.SpriteMaterial).color.setHex(hp > 0.5 ? 0x56e07a : hp > 0.25 ? 0xf0c040 : 0xff5a4a)
+    })
+
+    // minions
+    const counts: Record<string, number> = {}
+    for (const k in mm) counts[k] = 0
+    const list = minionsAt(r, t)
+    list.forEach((m, n) => {
+      const key = `${m.side}-${m.kind}`, im = mm[key], i = counts[key]
+      if (i >= CAP) return
+      counts[key] = i + 1
+      const bounce = Math.abs(Math.sin(t * 7 + n * 1.7)) * 0.25
+      tmp.position.set(m.x * W, (m.kind === 'cannon' ? 0.45 : 0.75) + bounce, m.y * W); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1.25)
+      tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix)
+    })
+    for (const k in mm) { mm[k].count = counts[k]; mm[k].instanceMatrix.needsUpdate = true }
+
+    // wards, recalls, teleports
+    for (const w of wards) {
+      const on = t >= w.w.t0 && t <= w.w.t1; w.g.visible = on
+      if (on) { const fade = Math.min(1, (w.w.t1 - t) / 8); wardMat[w.w.side].opacity = 0.12 + 0.04 * fade }
+    }
+    for (const rc of recalls) {
+      const on = t >= rc.rc.start && t <= rc.rc.end; rc.m.visible = on
+      if (on) { const p = pos[rc.rc.idx], pr = (t - rc.rc.start) / (rc.rc.end - rc.rc.start); rc.m.position.set(p[0] * W, 1.5 * pr + 0.1, p[1] * W); rc.m.scale.set(1, 3 * pr + 0.2, 1) }
+    }
+    for (const tp of tps) {
+      const e = tp.e, age = t - e.t, dur = e.dur ?? 0
+      const on = age >= 0 && age < dur + 1.3
+      tp.m.visible = on && age < dur; tp.beam.visible = on && age >= 3 && age < dur
+      if (!on) continue
+      const from = world(e.from as XY), to = world([e.x, e.y])
+      if (age < 3) { tp.m.position.copy(from).setY(0.15); tp.m.scale.setScalar(1.6 - 0.9 * (age / 3)) }
+      else if (age < dur) {
+        const u = Math.max(0, Math.min(1, (age - 3) / Math.max(0.3, dur - 3))), head = from.clone().lerp(to, u).setY(2)
+        const a = from.clone().setY(2), mid = a.clone().lerp(head, 0.5), len = a.distanceTo(head)
+        tp.beam.position.copy(mid); tp.beam.scale.set(1, Math.max(0.01, len), 1); tp.beam.lookAt(head); tp.beam.rotateX(Math.PI / 2)
+        tp.m.position.copy(to).setY(0.15); tp.m.scale.setScalar(1 + 0.2 * Math.sin(age * 6))
+      }
+    }
+  }
+  return out
+}
