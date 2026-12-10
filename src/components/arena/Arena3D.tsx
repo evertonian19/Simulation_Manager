@@ -60,6 +60,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
       const t = Math.min(timeRef.current, lastT), f = result.frames[Math.min(result.frames.length - 1, Math.floor(t / 10))]
       rift.update(f, t, camera.position)
       actors.update(t, dt, camera.position)
+      for (const d of actors.deaths) fx.minionDeath(d.x, d.z, d.side)
       fx.update(t, dt, actors.pos, result.parts.map((_, i) => !(t >= f.deadFrom[i] && t < f.respawnAt[i])))
 
       if (jump.current) { tgt.set(jump.current.x, 0, jump.current.z); dist = Math.min(dist, 60); jump.current = null; place() }

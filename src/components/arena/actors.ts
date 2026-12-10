@@ -19,6 +19,8 @@ export interface Actors {
   group: THREE.Group
   /** Positions the camera director and effects read (map 0..1), refreshed by `update`. */
   pos: XY[]
+  /** Minions that died since the previous `update` (world coordinates), for the effects layer. */
+  deaths: { x: number; z: number; side: 'blue' | 'red' }[]
   update(t: number, dt: number, cam: THREE.Vector3): void
   dispose(): void
 }
@@ -90,7 +92,8 @@ export function buildActors(r: MatchResult): Actors {
     return { m, beam, e }
   })
 
-  const out: Actors = { group, pos: r.parts.map(() => [0.5, 0.5] as XY), update, dispose: () => owned.forEach((o) => o.dispose()) }
+  const piles = new Map<string, { n: number; x: number; z: number; side: 'blue' | 'red' }>()
+  const out: Actors = { group, pos: r.parts.map(() => [0.5, 0.5] as XY), deaths: [], update, dispose: () => owned.forEach((o) => o.dispose()) }
   const prev: XY[] = r.parts.map(() => [0.5, 0.5] as XY)
   const tmp = new THREE.Object3D()
 
@@ -128,6 +131,12 @@ export function buildActors(r: MatchResult): Actors {
     for (const k in mm) counts[k] = 0
     let ns = 0
     const list = minionsAt(r, t)
+    // a pile that is smaller than a moment ago lost minions at its front: report them (only while the clock runs normally, a skip must not fire a burst)
+    out.deaths = []
+    const now = new Map<string, { n: number; x: number; z: number; side: 'blue' | 'red' }>()
+    for (const m of list) if (m.pile && !m.walking) { const q = now.get(m.pile); if (!q) now.set(m.pile, { n: 1, x: m.x * W, z: m.y * W, side: m.side }); else q.n++ }
+    if (dt > 0 && dt < 1) for (const [key, was] of piles) { const q = now.get(key), lost = was.n - (q?.n ?? 0); for (let d = 0; d < Math.min(2, lost); d++) out.deaths.push({ x: was.x + (d ? 0.8 : 0), z: was.z, side: was.side }) }
+    piles.clear(); now.forEach((v, k) => piles.set(k, v))
     list.forEach((m, n) => {
       const key = `${m.side}-${m.kind}`, x = m.x * W, z = m.y * W, rad = SIZE[m.kind], model = mmModel[key]
       if (model) {

@@ -34,14 +34,20 @@ describe('battle map minions', () => {
     expect(dist(82)).toBeGreaterThan(dist(75))
     for (const x of minionsAt(r, 75)) expect(distToPath(x.lane, x.x, x.y)).toBeLessThan(0.02)
   })
-  it('once nobody is walking the piles match the simulation frame', () => {
-    const t = 90, f = r.frames[9]
-    const m = minionsAt(r, t)
-    expect(m.some((x) => x.walking)).toBe(false)
-    LANES.forEach((lane, li) => {
-      expect(m.filter((x) => x.lane === lane && x.side === 'blue')).toHaveLength(Math.round(f.waves[li][1]))
-      expect(m.filter((x) => x.lane === lane && x.side === 'red')).toHaveLength(Math.round(f.waves[li][2]))
-    })
+  it('a pile never holds more than the simulation does, and it is not the whole backlog', () => {
+    for (const t of [90, 200, 400, 600]) {
+      const f = r.frames[Math.floor(t / 10)], m = minionsAt(r, t).filter((x) => !x.walking)
+      LANES.forEach((lane, li) => {
+        expect(m.filter((x) => x.lane === lane && x.side === 'blue').length).toBeLessThanOrEqual(Math.ceil(f.waves[li][1]) + 1)
+        expect(m.filter((x) => x.lane === lane && x.side === 'red').length).toBeLessThanOrEqual(Math.ceil(f.waves[li][2]) + 1)
+      })
+    }
+  })
+  it('a wave dies off: the fighting minions of a lane keep changing and are few just before the next wave', () => {
+    const count = (t: number) => minionsAt(r, t).filter((x) => !x.walking && x.lane === 'MID').length
+    const counts = Array.from({ length: 30 }, (_, i) => count(300 + i * 5))
+    expect(Math.max(...counts)).toBeGreaterThan(Math.min(...counts) + 4)
+    expect(Math.max(...counts)).toBeLessThanOrEqual(32)
   })
   it('a wave is 3 melee + 3 casters, plus a cannon when it has one', () => {
     expect(composition(6)).toEqual(['melee', 'melee', 'melee', 'caster', 'caster', 'caster'])

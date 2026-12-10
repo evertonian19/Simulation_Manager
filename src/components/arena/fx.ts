@@ -11,7 +11,7 @@ const NP = 900, NPROJ = 24, NRING = 8, NTXT = 6
 const RANGED = new Set(['MID', 'ADC', 'SUP'])
 const REACH = 0.075 // map units: champions closer than this trade auto-attacks
 
-export interface Fx { group: THREE.Group; update(t: number, dt: number, pos: XY[], alive: boolean[]): void; dispose(): void }
+export interface Fx { group: THREE.Group; /** A minion dies at map-world (x, z): a puff of team-coloured smoke and a few sparks. */ minionDeath(x: number, z: number, side: 'blue' | 'red'): void; update(t: number, dt: number, pos: XY[], alive: boolean[]): void; dispose(): void }
 
 export function buildFx(r: MatchResult): Fx {
   const group = new THREE.Group()
@@ -84,6 +84,8 @@ export function buildFx(r: MatchResult): Fx {
     }
   }
 
+  const minionDeath = (x: number, z: number, side: 'blue' | 'red') => { emit(x, 1.2, z, 9, side === 'blue' ? BLUE : RED, 3.5, 0.7, 2.2); emit(x, 1.2, z, 5, WHITE, 5, 0.4, 1.5) }
+
   function update(tIn: number, dt: number, pos: XY[], alive: boolean[]) {
     const t = Math.min(tIn, lastT), moving = prevT >= 0 && t !== prevT
     const step = moving ? dt : 0
@@ -144,5 +146,5 @@ export function buildFx(r: MatchResult): Fx {
     geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true
     prevT = t
   }
-  return { group, update, dispose: () => owned.forEach((o) => o.dispose()) }
+  return { group, minionDeath, update, dispose: () => owned.forEach((o) => o.dispose()) }
 }

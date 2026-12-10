@@ -5,7 +5,7 @@ import type { MatchResult } from '../../engine/matchSim'
 import { FIRST_WAVE, WAVE_EVERY, WAVE_TRAVEL, waveSize } from '../../engine/waves'
 
 export type MinionKind = 'melee' | 'caster' | 'cannon'
-export interface Minion { x: number; y: number; side: 'blue' | 'red'; kind: MinionKind; lane: Lane; /** still walking from the base to the fight */ walking: boolean }
+export interface Minion { x: number; y: number; side: 'blue' | 'red'; kind: MinionKind; lane: Lane; /** still walking from the base to the fight */ walking: boolean; /** Pile this minion belongs to (lane + side) and its place from the front, for the 3D view's death effects. */ pile?: string; slot?: number }
 
 const SPACING = 0.0085   // distance between two minions along the lane (map 0..1 units are lane progress here, see `at`)
 const SIDE_STEP = 0.0065 // two-wide formation: every other minion shifts to the side
@@ -25,6 +25,19 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 /** Index of the wave that spawned last at game time t, or -1 before the first wave. */
 export const lastWave = (t: number) => (t < FIRST_WAVE ? -1 : Math.floor((t - FIRST_WAVE) / WAVE_EVERY))
 
+/** How long a wave trades blows after it arrives before the last of it is gone. */
+export const FIGHT_LIFE = 26
+/** Minions of the waves that have arrived and are still alive at time t (each wave dies off linearly over FIGHT_LIFE). */
+export function fightingNow(t: number): number {
+  let sum = 0
+  for (let w = Math.max(0, lastWave(t) - 2); w <= lastWave(t); w++) {
+    const arrive = FIRST_WAVE + w * WAVE_EVERY + WAVE_TRAVEL, age = t - arrive
+    if (age < 0) continue
+    sum += Math.ceil(waveSize(w, FIRST_WAVE + w * WAVE_EVERY) * (1 - Math.min(1, age / FIGHT_LIFE)))
+  }
+  return sum
+}
+
 /** All minions on the map at game time t (seconds). */
 export function minionsAt(r: MatchResult, t: number): Minion[] {
   if (t < FIRST_WAVE) return []
@@ -38,17 +51,17 @@ export function minionsAt(r: MatchResult, t: number): Minion[] {
     // the piles that are fighting: blue behind the front line, red in front of it; the back of a wave (casters, cannon) survives longest
     for (const side of ['blue', 'red'] as const) {
       const si = side === 'blue' ? 1 : 2
-      const count = Math.round(lerp(f0.waves[li][si], f1.waves[li][si], k))
+      // what the simulation holds is capped by a screen-only life of each wave: it arrives, trades blows and dies off within ~26 s, a minion at a time
+      const count = Math.min(Math.round(lerp(f0.waves[li][si], f1.waves[li][si], k)), fightingNow(t))
       const comp = composition(waveSize(Math.max(0, n), t))
       const alive = comp.slice(Math.max(0, comp.length - count))
-      const extra = count - alive.length // piles can hold more than one wave
+      const extra = count - alive.length
       const dir = side === 'blue' ? -1 : 1
-      const total = count
-      for (let i = 0; i < Math.min(total, 16); i++) { // a long pile is drawn as its first 16 so lanes stay readable
+      for (let i = 0; i < Math.min(count, 16); i++) {
         const kind = i < extra ? 'melee' : alive[i - extra]
         const p = front + dir * (0.012 + SPACING * Math.floor(i / 2))
         const [x, y] = at(lane, p, (i % 2 === 0 ? 1 : -1) * SIDE_STEP)
-        out.push({ x, y, side, kind, lane, walking: false })
+        out.push({ x, y, side, kind, lane, walking: false, pile: `${lane}-${side}`, slot: i })
       }
     }
     // waves that spawned in the last WAVE_TRAVEL seconds are still walking to the fight (the simulation adds them to the piles on arrival)
