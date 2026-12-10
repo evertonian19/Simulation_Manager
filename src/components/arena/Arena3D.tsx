@@ -5,6 +5,7 @@ import type { MatchResult } from '../../engine/matchSim'
 import { BattleMap } from '../battlemap/BattleMap'
 import { buildActors } from './actors'
 import { Director } from './director'
+import { buildChannels } from './channels'
 import { buildFx } from './fx'
 import { W, buildRift } from './scene'
 import '../../styles/arena.css'
@@ -46,6 +47,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     const rift = buildRift(result); scene.add(rift.group)
     const actors = buildActors(result); scene.add(actors.group)
     const fx = buildFx(result); scene.add(fx.group)
+    const channels = buildChannels(result); scene.add(channels.group)
     const director = new Director()
 
     const fit = () => { const w = Math.max(200, el.clientWidth), h = Math.max(200, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
@@ -60,6 +62,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
       const t = Math.min(timeRef.current, lastT), f = result.frames[Math.min(result.frames.length - 1, Math.floor(t / 10))]
       rift.update(f, t, camera.position)
       actors.update(t, dt, camera.position)
+      channels.update(t, actors.pos)
       for (const d of actors.deaths) fx.minionDeath(d.x, d.z, d.side)
       fx.update(t, dt, actors.pos, result.parts.map((_, i) => !(t >= f.deadFrom[i] && t < f.respawnAt[i])))
 
@@ -91,7 +94,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); rift.dispose(); actors.dispose(); fx.dispose(); renderer.dispose(); renderer.domElement.remove() }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); rift.dispose(); actors.dispose(); fx.dispose(); channels.dispose(); renderer.dispose(); renderer.domElement.remove() }
   }, [ok, result, timeRef])
 
   if (!ok) return <BattleMap result={result} timeRef={timeRef} />

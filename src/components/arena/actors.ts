@@ -83,15 +83,6 @@ export function buildActors(r: MatchResult): Actors {
     const post = new THREE.Mesh(wardPost, own(new THREE.MeshBasicMaterial({ color: w.control ? 0xff4fd8 : 0xf5e66a }))); post.position.y = 0.8
     g.add(disc, post); g.visible = false; group.add(g); return { g, w }
   })
-  const recallGeo = own(new THREE.CylinderGeometry(1.8, 1.8, 1, 20, 1, true)), recallMat = own(new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
-  const recalls = (r.recalls ?? []).map((rc) => { const m = new THREE.Mesh(recallGeo, recallMat); m.visible = false; group.add(m); return { m, rc } })
-  const tpRing = own(new THREE.RingGeometry(1.4, 1.9, 24)), tpMat = own(new THREE.MeshBasicMaterial({ color: 0xbe78ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }))
-  const tps = r.events.filter((e) => e.type === 'tp' && e.from && e.dur !== undefined).map((e) => {
-    const m = new THREE.Mesh(tpRing, tpMat); m.rotation.x = -Math.PI / 2; m.visible = false; group.add(m)
-    const beam = new THREE.Mesh(own(new THREE.CylinderGeometry(0.25, 0.25, 1, 6)), own(new THREE.MeshBasicMaterial({ color: 0xe1bfff }))); beam.visible = false; group.add(beam)
-    return { m, beam, e }
-  })
-
   const piles = new Map<string, { n: number; x: number; z: number; side: 'blue' | 'red' }>()
   const out: Actors = { group, pos: r.parts.map(() => [0.5, 0.5] as XY), deaths: [], update, dispose: () => owned.forEach((o) => o.dispose()) }
   const prev: XY[] = r.parts.map(() => [0.5, 0.5] as XY)
@@ -174,24 +165,6 @@ export function buildActors(r: MatchResult): Actors {
     for (const w of wards) {
       const on = t >= w.w.t0 && t <= w.w.t1; w.g.visible = on
       if (on) { const fade = Math.min(1, (w.w.t1 - t) / 8); wardMat[w.w.side].opacity = 0.12 + 0.04 * fade }
-    }
-    for (const rc of recalls) {
-      const on = t >= rc.rc.start && t <= rc.rc.end; rc.m.visible = on
-      if (on) { const p = pos[rc.rc.idx], pr = (t - rc.rc.start) / (rc.rc.end - rc.rc.start); rc.m.position.set(p[0] * W, 1.5 * pr + 0.1, p[1] * W); rc.m.scale.set(1, 3 * pr + 0.2, 1) }
-    }
-    for (const tp of tps) {
-      const e = tp.e, age = t - e.t, dur = e.dur ?? 0
-      const on = age >= 0 && age < dur + 1.3
-      tp.m.visible = on && age < dur; tp.beam.visible = on && age >= 3 && age < dur
-      if (!on) continue
-      const from = world(e.from as XY), to = world([e.x, e.y])
-      if (age < 3) { tp.m.position.copy(from).setY(0.15); tp.m.scale.setScalar(1.6 - 0.9 * (age / 3)) }
-      else if (age < dur) {
-        const u = Math.max(0, Math.min(1, (age - 3) / Math.max(0.3, dur - 3))), head = from.clone().lerp(to, u).setY(2)
-        const a = from.clone().setY(2), mid = a.clone().lerp(head, 0.5), len = a.distanceTo(head)
-        tp.beam.position.copy(mid); tp.beam.scale.set(1, Math.max(0.01, len), 1); tp.beam.lookAt(head); tp.beam.rotateX(Math.PI / 2)
-        tp.m.position.copy(to).setY(0.15); tp.m.scale.setScalar(1 + 0.2 * Math.sin(age * 6))
-      }
     }
   }
   return out
