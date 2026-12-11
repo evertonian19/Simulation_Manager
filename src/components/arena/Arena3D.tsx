@@ -31,6 +31,8 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     renderer.setClearColor(0x2a3a33)
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.domElement.className = 'ar-canvas'
     el.insertBefore(renderer.domElement, el.firstChild)
 

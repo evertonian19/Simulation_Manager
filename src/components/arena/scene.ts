@@ -68,8 +68,11 @@ export function buildRift(r: MatchResult): Rift {
   const floor = new THREE.Mesh(own(new THREE.PlaneGeometry(W * 4, W * 4)), own(new THREE.MeshLambertMaterial({ color: 0x1b2a1d })))
   floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, -0.05, W / 2); group.add(floor)
 
-  group.add(new THREE.HemisphereLight(0xdcecff, 0x4a5a3a, 1.7))
-  const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-40, 80, 60); group.add(sun)
+  group.add(new THREE.HemisphereLight(0xdcecff, 0x6a7a52, 2.9))
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(-40, 80, 60)
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05
+  Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 220 })
+  sun.target.position.set(W / 2, 0, W / 2); group.add(sun, sun.target)
 
   // structures
   type Struct = { mesh: THREE.Object3D; ruin: THREE.Object3D; side: 'blue' | 'red'; lane: number; tier: number | 'nexus' }
@@ -84,7 +87,7 @@ export function buildRift(r: MatchResult): Rift {
   const dress = (holder: THREE.Object3D, hide: THREE.Object3D[], key: string, at: THREE.Vector3) => withModel(key, (m) => {
     const mesh = new THREE.Mesh(m.geometry, own(new THREE.MeshLambertMaterial({ map: m.map, emissive: 0x222a33 })))
     mesh.rotation.y = Math.atan2(W / 2 - at.x, W / 2 - at.z) // turned towards the middle of the map
-    holder.add(mesh); hide.forEach((h) => { h.visible = false })
+    mesh.castShadow = true; holder.add(mesh); hide.forEach((h) => { h.visible = false })
   })
   const ruinGroup = (at: THREE.Vector3, scale: number) => { const g = new THREE.Group(), m = new THREE.Mesh(rubbleGeo, rubble); m.scale.setScalar(scale); m.position.y = 0.5; g.add(m); g.position.copy(at); return { g, m } }
   for (const side of ['blue', 'red'] as const) {

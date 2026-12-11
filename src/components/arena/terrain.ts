@@ -6,6 +6,7 @@ import { DDRAGON_VERSION } from '../../data'
 import { buildStaticMap } from '../battlemap/staticLayer'
 
 const MAP_URL = `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VERSION}/img/map/map11.png`
+const DETAIL_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_toplane_ground_a.png'
 const N = WALK_N
 const blockedAt = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : WALK_ROWS[y].charCodeAt(x) !== 49 ? 1 : 0)
 
@@ -62,8 +63,22 @@ export function buildTerrain(map: THREE.Texture, W: number) {
   }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = y * V + x; idx.push(a, a + V, a + 1, a + 1, a + V, a + V + 1) }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals()
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map }))
-  return { mesh, geo, mat: mesh.material as THREE.Material }
+  // the game's own ground paint (grass, packed earth, flagstones) tiled finely over the minimap colours: the minimap decides where things are, the tile gives the surface its grain
+  const detail = new THREE.TextureLoader().setCrossOrigin('anonymous').load(DETAIL_URL, (t) => { t.needsUpdate = true })
+  detail.wrapS = detail.wrapT = THREE.MirroredRepeatWrapping; detail.colorSpace = THREE.SRGBColorSpace; detail.anisotropy = 8
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 })
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.detailMap = { value: detail }
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvDet = uv;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;\nuniform sampler2D detailMap;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 d1 = texture2D(detailMap, vDet * 9.0).rgb, d2 = texture2D(detailMap, vDet * 47.0 + 0.37).rgb;
+      float l1 = dot(d1, vec3(0.333)), l2 = dot(d2, vec3(0.333));
+      diffuseColor.rgb *= clamp(0.35 + l1 * 1.5, 0.5, 1.5) * clamp(0.6 + l2 * 0.9, 0.7, 1.3);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.7 + d1 * 1.1), 0.35);`)
+  }
+  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true
+  return { mesh, geo, mat: mesh.material as THREE.Material, extra: [detail] }
 }
 
 /** Low-poly trees on the walls next to the paths and a few boulders; stone discs under the two bases. All deterministic. */
