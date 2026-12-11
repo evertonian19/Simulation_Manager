@@ -1,7 +1,7 @@
 // Effects that make the fights feel alive: auto-attack projectiles between champions that stand next to each other, sparks on every hit,
 // kill bursts with floating text, falling structures and epic-monster shock rings. Pure presentation: it only reads the finished match.
 import * as THREE from 'three'
-import { CAMPS, type XY } from '../../engine/mapGeo'
+import { CAMPS, LANES, towerPos, type XY } from '../../engine/mapGeo'
 import type { GameEvent, MatchResult } from '../../engine/matchSim'
 import { W, labelSprite } from './scene'
 import { CHAMP_Y } from './actors'
@@ -86,6 +86,25 @@ export function buildFx(r: MatchResult): Fx {
 
   const minionDeath = (x: number, z: number, side: 'blue' | 'red') => { emit(x, 1.2, z, 9, side === 'blue' ? BLUE : RED, 3.5, 0.7, 2.2); emit(x, 1.2, z, 5, WHITE, 5, 0.4, 1.5) }
 
+  // ---- tower shots: a standing turret fires a bright bolt at an enemy champion inside its range, a pulse about every 1.3 s ----
+  const TOW = (['blue', 'red'] as const).flatMap((side) => LANES.flatMap((_, li) => [0, 1, 2].map((tier) => ({ side, li, tier, p: towerPos(side, LANES[li], tier) }))))
+  const boltGeo = own(new THREE.CylinderGeometry(0.16, 0.16, 1, 6)); boltGeo.translate(0, 0.5, 0); boltGeo.rotateX(Math.PI / 2) // a unit-long bar along +z
+  const bolts = TOW.map((tw) => { const m = new THREE.Mesh(boltGeo, own(new THREE.MeshBasicMaterial({ color: tw.side === 'blue' ? 0x7fd0ff : 0xff7a6a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }))); m.visible = false; m.frustumCulled = false; group.add(m); return m })
+  const towerShots = (t: number, fr: MatchResult['frames'][number], pos: XY[], alive: boolean[], moving: boolean) => {
+    TOW.forEach((tw, k) => {
+      const m = bolts[k], up = fr.towerDown[tw.side][tw.li] <= tw.tier
+      let tgt = -1, bd = 0.085
+      if (up) r.parts.forEach((pt, i) => { if (pt.side === tw.side || !alive[i]) return; const d = Math.hypot(pos[i][0] - tw.p[0], pos[i][1] - tw.p[1]); if (d < bd) { bd = d; tgt = i } })
+      const ph = (t * 0.77 + k * 0.31) % 1
+      if (tgt < 0 || ph > 0.22) { m.visible = false; return }
+      const x0 = tw.p[0] * W, z0 = tw.p[1] * W, x1 = pos[tgt][0] * W, z1 = pos[tgt][1] * W, y0 = 8.5, y1 = CHAMP_Y
+      m.visible = true; m.position.set(x0, y0, z0); m.lookAt(x1, y1, z1)
+      const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0), f = Math.min(1, ph / 0.1); m.scale.set(1 + (1 - f) * 2, 1 + (1 - f) * 2, len * f)
+      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - Math.max(0, (ph - 0.12) / 0.1))
+      if (moving && ph > 0.1 && ph < 0.12) emit(x1, y1, z1, 14, tw.side === 'blue' ? BLUE : RED, 7, 0.4, 2)
+    })
+  }
+
   function update(tIn: number, dt: number, pos: XY[], alive: boolean[]) {
     const t = Math.min(tIn, lastT), moving = prevT >= 0 && t !== prevT
     const step = moving ? dt : 0
@@ -94,6 +113,7 @@ export function buildFx(r: MatchResult): Fx {
     if (!moving) fightsNow.clear()
     // a jungle camp that was up and is now cleared bursts into sparks (only when the clock runs normally, so a skip does not fire all of them)
     const fr = r.frames[Math.min(r.frames.length - 1, Math.floor(t / 10))]
+    towerShots(t, fr, pos, alive, moving)
     CAMPS.forEach((c, i) => {
       const up = fr.campUp[i] <= t
       if (campWasUp[i] && !up && moving && t - prevT < 2) { const big = c.kind === 'blue' || c.kind === 'red'; emit(c.pos[0] * W, 3, c.pos[1] * W, big ? 60 : 30, c.side === 'blue' ? BLUE : c.side === 'red' ? RED : WHITE, 10, 0.8, 4) }

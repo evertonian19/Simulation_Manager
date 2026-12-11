@@ -76,7 +76,7 @@ export function buildChannels(r: MatchResult): Channels {
       s.disc.position.y = 0.7; s.disc.scale.setScalar(6.4 - 1 * u + (running ? 0 : post * 2)); s.disc.rotation.y = t * (1.2 + 2 * u)
       // column: rises while channelling, shoots up and fades at the end
       const cm = s.col.material as THREE.MeshBasicMaterial; cm.color.copy(color)
-      const h = running ? 2 + 11 * ease(u) : 13 + 14 * post, rad = running ? 1.5 - 0.5 * u : 1 + post * 0.6
+      const h = running ? 4 + 18 * ease(u) : 22 + 24 * post, rad = running ? 2 - 0.6 * u : 1.4 + post * 0.8
       s.col.scale.set(rad, h, rad); cm.opacity = running ? (0.45 + 0.4 * u) * pulse : 0.85 * (1 - post)
       // sparks: deterministic rising curls
       const attr = s.sparks.geometry.getAttribute('position') as THREE.BufferAttribute
