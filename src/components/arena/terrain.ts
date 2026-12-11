@@ -1,6 +1,5 @@
 // Smooth Summoner's-Rift-like ground: the walkable mask becomes a height field (lanes and jungle floor flat, walls a soft ridge), painted with the game's own minimap.
 import * as THREE from 'three'
-import { BASE } from '../../engine/mapGeo'
 import { WALK_N, WALK_ROWS } from '../../engine/walkMask'
 import { DDRAGON_VERSION } from '../../data'
 import { buildStaticMap } from '../battlemap/staticLayer'
