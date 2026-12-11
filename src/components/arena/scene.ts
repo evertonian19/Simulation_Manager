@@ -80,14 +80,22 @@ export function buildRift(r: MatchResult): Rift {
   const rubbleGeo = own(new THREE.DodecahedronGeometry(1.3))
   const glow = (c: number) => own(new THREE.MeshBasicMaterial({ color: c }))
   const spinners: THREE.Object3D[] = []
+  // the game's own models replace the placeholder shapes as soon as they have loaded
+  const dress = (holder: THREE.Object3D, hide: THREE.Object3D[], key: string, at: THREE.Vector3) => withModel(key, (m) => {
+    const mesh = new THREE.Mesh(m.geometry, own(new THREE.MeshLambertMaterial({ map: m.map, emissive: 0x222a33 })))
+    mesh.rotation.y = Math.atan2(W / 2 - at.x, W / 2 - at.z) // turned towards the middle of the map
+    holder.add(mesh); hide.forEach((h) => { h.visible = false })
+  })
+  const ruinGroup = (at: THREE.Vector3, scale: number) => { const g = new THREE.Group(), m = new THREE.Mesh(rubbleGeo, rubble); m.scale.setScalar(scale); m.position.y = 0.5; g.add(m); g.position.copy(at); return { g, m } }
   for (const side of ['blue', 'red'] as const) {
     const c = side === 'blue' ? BLUE : RED
     const nexus = new THREE.Group()
     const base = new THREE.Mesh(own(new THREE.CylinderGeometry(4.2, 4.8, 1, 10)), stone); base.position.y = 0.5
     const crystal = new THREE.Mesh(nexGeo, glow(c)); crystal.position.y = 5; spinners.push(crystal)
     nexus.add(base, crystal); nexus.position.copy(world(BASE[side]))
-    const nr = new THREE.Mesh(rubbleGeo, rubble); nr.scale.set(2.5, 1, 2.5); nr.position.copy(nexus.position); nr.position.y = 0.6
-    group.add(nexus, nr); structs.push({ mesh: nexus, ruin: nr, side, lane: 0, tier: 'nexus' })
+    const nr = ruinGroup(nexus.position, 2.5)
+    group.add(nexus, nr.g); structs.push({ mesh: nexus, ruin: nr.g, side, lane: 0, tier: 'nexus' })
+    dress(nexus, [base, crystal], side === 'blue' ? 'nexusBlue' : 'nexusRed', nexus.position); dress(nr.g, [nr.m], side === 'blue' ? 'nexusBlueDown' : 'nexusRedDown', nexus.position)
     LANES.forEach((l, li) => {
       for (let tier = 0; tier < 3; tier++) {
         const p = towerPos(side, l, tier)
@@ -95,13 +103,15 @@ export function buildRift(r: MatchResult): Rift {
         const body = new THREE.Mesh(towerGeo, stone); body.position.y = 2.5
         const top = new THREE.Mesh(topGeo, glow(c)); top.position.y = 5.9; spinners.push(top)
         tw.add(body, top); tw.position.copy(world(p))
-        const ru = new THREE.Mesh(rubbleGeo, rubble); ru.position.copy(tw.position); ru.position.y = 0.5
-        group.add(tw, ru); structs.push({ mesh: tw, ruin: ru, side, lane: li, tier })
+        const ru = ruinGroup(tw.position, 1)
+        group.add(tw, ru.g); structs.push({ mesh: tw, ruin: ru.g, side, lane: li, tier })
+        dress(tw, [body, top], side === 'blue' ? 'turretBlue' : 'turretRed', tw.position); dress(ru.g, [ru.m], 'turretRubble', tw.position)
         if (tier === 2) {
           const b = BASE[side], ip: XY = [p[0] + (b[0] - p[0]) * 0.1, p[1] + (b[1] - p[1]) * 0.1]
-          const inh = new THREE.Mesh(inhGeo, glow(c)); inh.position.copy(world(ip, 1.8)); spinners.push(inh)
-          const ir = new THREE.Mesh(rubbleGeo, rubble); ir.position.copy(world(ip, 0.4)); ir.scale.setScalar(0.7)
-          group.add(inh, ir); structs.push({ mesh: inh, ruin: ir, side, lane: li, tier: 3 })
+          const inhG = new THREE.Group(); inhG.position.copy(world(ip, 0)); const inh = new THREE.Mesh(inhGeo, glow(c)); inh.position.y = 1.8; spinners.push(inh); inhG.add(inh)
+          const ir = ruinGroup(world(ip, 0), 0.7)
+          group.add(inhG, ir.g); structs.push({ mesh: inhG, ruin: ir.g, side, lane: li, tier: 3 })
+          dress(inhG, [inh], side === 'blue' ? 'inhibBlue' : 'inhibRed', inhG.position); dress(ir.g, [ir.m], side === 'blue' ? 'inhibBlueDown' : 'inhibRedDown', inhG.position)
         }
       }
     })
@@ -164,15 +174,18 @@ export function buildRift(r: MatchResult): Rift {
     const st = mkMon('grub', ring, g)
     const lb = labelSprite(4.5); lb.sprite.position.y = 12
     g.add(lb.sprite); group.add(g)
-    return { g, st, lb, url: '' }
+    return { g, st, lb, url: '', wasUp: false, since: 0 }
   }
   const dragonPit = pit(OBJ_POS.dragon, 0xc8aa6e), baronPit = pit(OBJ_POS.baron, 0xa35cff)
   const PIT_RAD: Record<string, number> = { baron: 5.6, herald: 3.6, grub: 2.2, elder: 5.0, fire: 4.6, earth: 4.6, water: 4.6, air: 4.6, hextech: 4.6, chemtech: 4.6 }
   const setPit = (o: ReturnType<typeof pit>, key: string, up: boolean, t: number, cam: THREE.Vector3, seed: number) => {
     if (o.url !== key) { o.url = key; (o.st.st.mats[1] as THREE.MeshLambertMaterial).map = standeeTexture(MONSTER_ART[key]); o.st.st.mats[1].needsUpdate = true; monKey(o.st, key) }
-    // up: slow breathing and now and then a roar (a bigger swell); down: the dim silhouette of what comes next
-    const roar = up ? Math.max(0, Math.sin(t * 0.9 + seed)) ** 6 * 0.18 : 0
-    const k = (up ? 1 + 0.03 * Math.sin(t * 2 + seed) + roar : 0.62), bob = up ? 0.25 + 0.2 * Math.sin(t * 1.6 + seed) : 0
+    // before it spawns there is nothing to see (only the timer); when it spawns it rises out of the ground, then breathes and now and then roars
+    if (up && !o.wasUp) o.since = t
+    o.wasUp = up
+    const rise = up ? Math.min(1, Math.max(0, (t - o.since) / 4)) : 0, ease = 1 - Math.pow(1 - rise, 3)
+    const roar = up && rise >= 1 ? Math.max(0, Math.sin(t * 0.9 + seed)) ** 6 * 0.18 : 0
+    const k = up ? ease * (1 + 0.03 * Math.sin(t * 2 + seed) + roar) : 0, bob = up ? (1 - ease) * -(PIT_RAD[key] ?? 4) * 1.4 + 0.1 : 0
     monPose(o.st, PIT_RAD[key] ?? 4, k, bob, up, t, seed, o.g.position.x, o.g.position.z, cam)
     if (o.st.bodies.has(key)) o.st.st.mesh.visible = false
   }

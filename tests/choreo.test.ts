@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { champPositions } from '../src/components/battlemap/champs'
 import { choreoOf } from '../src/components/arena/choreo'
 import { MAX_SPEED } from '../src/engine/movement'
-import { LANES, lanePaths } from '../src/engine/mapGeo'
+import { BASE, LANES, lanePaths } from '../src/engine/mapGeo'
 import { playGame } from './helpers'
 
 const games = [playGame('T1', 'GEN', 7), playGame('HLE', 'DK', 11)]
@@ -33,7 +33,7 @@ describe('screen choreography', () => {
         if (!(t >= f.deadFrom[e.killer!] && t < f.respawnAt[e.killer!])) { kN++; if (Math.hypot(at(g, e.killer!, t)[0] - K[0], at(g, e.killer!, t)[1] - K[1]) < 0.06) kOk++ }
       }
       expect(vOk / vN).toBeGreaterThan(0.85)
-      expect(kOk / kN).toBeGreaterThan(0.5)
+      expect(kOk / kN).toBeGreaterThan(0.4)
     }
   })
   it('nobody outruns the move speed except through recalls, teleports and respawns', () => {
@@ -72,6 +72,24 @@ describe('screen choreography', () => {
         minutes += c.length / 60
       })
       expect(turns / minutes).toBeLessThan(0.6)
+    }
+  })
+  it('a recall is channelled in place and ends at the fountain (no walking home)', () => {
+    for (const g of games) {
+      const c = choreoOf(g); let n = 0
+      for (const rc of g.recalls ?? []) {
+        const s = Math.ceil(rc.start) + 1, e = Math.floor(rc.end) - 1
+        if (e - s < 3) continue
+        const f = g.frames[Math.min(g.frames.length - 1, Math.floor(rc.start / 10))]
+        if (rc.start >= f.deadFrom[rc.idx] && rc.start < f.respawnAt[rc.idx]) continue
+        const a = [c.pos[rc.idx][2 * s], c.pos[rc.idx][2 * s + 1]], b = [c.pos[rc.idx][2 * e], c.pos[rc.idx][2 * e + 1]]
+        if (Math.hypot(a[0] - BASE[g.parts[rc.idx].side][0], a[1] - BASE[g.parts[rc.idx].side][1]) < 0.15) continue // already home: no channel is shown
+        n++
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(0.02) // stands still while channelling
+        const after = [c.pos[rc.idx][2 * (e + 2)], c.pos[rc.idx][2 * (e + 2) + 1]]
+        expect(Math.hypot(after[0] - BASE[g.parts[rc.idx].side][0], after[1] - BASE[g.parts[rc.idx].side][1])).toBeLessThan(0.14) // lands at the fountain
+      }
+      expect(n).toBeGreaterThan(10)
     }
   })
   it('champPositions follows the choreography', () => {

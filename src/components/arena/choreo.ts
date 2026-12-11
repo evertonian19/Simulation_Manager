@@ -2,7 +2,7 @@
 // The simulation's own positions decide fights, so they are untouched; this layer only decides what the viewer sees between and around those records.
 // Laners stand behind their wave outside tower range, junglers clear camps in order, the team groups on one lane in the mid game (and stays there),
 // and everything that is recorded with a place and a time (kills, objectives, towers, recalls, teleports, wards) is attended on time, walking there at real speed.
-import { BASE, CAMPS, LANES, lanePos, route, towerP, type Lane, type XY } from '../../engine/mapGeo'
+import { BASE, CAMPS, LANES, lanePos, route as routeRaw, towerP, type Lane, type XY } from '../../engine/mapGeo'
 import type { GameEvent, MatchResult } from '../../engine/matchSim'
 import { speedOf } from '../../engine/movement'
 
@@ -18,6 +18,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 const MACRO_AT = 840
 const HOLD_LANE = 45 // the team keeps its chosen lane at least this long
 const RETARGET = 0.035 // a stand-by spot must move this far before the walk is planned again
+const PASSES = 2 // extra passes that re-aim kills at where the victim really stands (each one costs a full walk of the game)
 
 interface Stop {
   /** Be here by this time. */
@@ -64,6 +65,14 @@ export function choreoOf(r: MatchResult): Choreo {
 }
 
 function buildChoreo(r: MatchResult): Choreo {
+  // route planning dominates the cost and the same trips repeat (every pass, every player on the same lane): plan once per pair of 1/40-wide cells
+  const memo = new Map<number, XY[]>(), Q = 40, cell = (p: XY) => Math.min(Q - 1, Math.max(0, Math.floor(p[0] * Q))) * Q + Math.min(Q - 1, Math.max(0, Math.floor(p[1] * Q)))
+  const route = (a: XY, b: XY): XY[] => {
+    const key = cell(a) * Q * Q + cell(b)
+    let path = memo.get(key)
+    if (!path) { path = routeRaw(a, b); memo.set(key, path) }
+    return path.length > 1 ? [a, ...path.slice(1)] : path
+  }
   const T = Math.ceil(r.frames[r.frames.length - 1].t)
   const frameAt = (t: number) => r.frames[Math.min(r.frames.length - 1, Math.max(0, Math.floor(t / 10)))]
   const front = (li: number, t: number) => {
@@ -164,9 +173,13 @@ function buildChoreo(r: MatchResult): Choreo {
   r.parts.forEach((p, i) => {
     const role = p.role as Role
     let cur: XY = fountain(r, i), path: XY[] = [], target: XY | null = null, si = 0, committedStop: Stop | null = null, recallAt: XY | null = null
-    const done = new Set<Stop>()
+    const done = new Set<Stop>(), appliedJump = new Set<Stop>(), lockList = stops[i].filter((x) => x.lock && x.jumpTo)
+    let planned = -99, tNow = 0
     const walk = (to: XY, speed: number) => {
-      if (!target || dist(target, to) > RETARGET || path.length === 0 && dist(cur, to) > 0.012) { target = to; path = route(cur, to).slice(1) }
+      // planning a route is the costly step: re-plan when the goal has really moved (and not more often than every 3 s), otherwise keep walking the old route
+      const moved = !target || dist(target, to) > RETARGET, stuck = path.length === 0 && dist(cur, to) > 0.012
+      if ((moved || stuck) && (!target || tNow - planned >= 3 || dist(target, to) > 0.12)) { target = to; path = route(cur, to).slice(1); planned = tNow }
+      else if (stuck) path = [to] // between plans: walk straight at the goal
       else target = to
       let left = speed
       while (left > 1e-6 && path.length) {
@@ -175,19 +188,26 @@ function buildChoreo(r: MatchResult): Choreo {
       }
       if (!path.length && dist(cur, to) < speed) cur = to // arrived: follow a slowly moving stand-by spot exactly
     }
-    const travelTime = (to: XY, v: number) => { let d = 0, a = cur; for (const q of route(cur, to)) { d += dist(a, q); a = q } return d / v }
+    // route lengths are the expensive part: reuse one per stop until he has moved on or it is about to matter
+    const ttCache = new Map<Stop, { x: number; y: number; at: number; tt: number }>()
+    const travelTime = (s: Stop, to: XY, v: number, t: number) => {
+      const c = ttCache.get(s), rest = s.deadline - t
+      if (c) { const left = c.tt - (t - c.at); if (dist([c.x, c.y], cur) < 0.025 && (rest > left + 25 || t - c.at < 3)) return Math.max(0, left) }
+      let d = 0, a = cur; for (const q of route(cur, to)) { d += dist(a, q); a = q }
+      const tt = d / v; ttCache.set(s, { x: cur[0], y: cur[1], at: t, tt }); return tt
+    }
 
     for (let t = 0; t <= T; t++) {
       const f = frameAt(t), g = r.frames[Math.min(r.frames.length - 1, Math.floor(t / 10) + 1)]
       const dead = (t >= f.deadFrom[i] && t < f.respawnAt[i]) || (t >= g.deadFrom[i] && t < g.respawnAt[i])
-      const v = speedOf(role, t)
-      // stops that are over: apply their jump (teleport destination, fountain after a recall)
-      while (si < stops[i].length && stops[i][si].until < t) {
-        const s0 = stops[i][si]
-        if (s0.jumpTo && s0.lock && !dead) { cur = s0.jumpTo === 'base' ? fountain(r, i) : s0.jumpTo; path = []; target = null }
-        if (committedStop === s0) { committedStop = null; recallAt = null }
-        si++
+      const v = speedOf(role, t); tNow = t
+      // stops that are over: a recall or teleport that has ended always lands (fountain / destination), even if an earlier stop still holds the list head
+      for (const s0 of lockList) {
+        if (s0.until >= t || appliedJump.has(s0)) continue
+        appliedJump.add(s0)
+        if (!dead && s0.jumpTo) { cur = s0.jumpTo === 'base' ? fountain(r, i) : s0.jumpTo; path = []; target = null; committedStop = null; recallAt = null }
       }
+      while (si < stops[i].length && stops[i][si].until < t) { if (committedStop === stops[i][si]) { committedStop = null; recallAt = null } si++ }
       if (dead) { cur = fountain(r, i); path = []; target = null; committedStop = null; pos[i][2 * t] = cur[0]; pos[i][2 * t + 1] = cur[1]; continue }
       // which recorded place is due now: a locked one first, then the earliest deadline among those not yet reached; a place already visited is never walked back to
       let pick: { s: Stop; at: XY; tt: number } | null = null, dwell: { s: Stop; at: XY } | null = null
@@ -197,12 +217,14 @@ function buildChoreo(r: MatchResult): Choreo {
         if (s.until < t || done.has(s)) continue
         let at: XY
         if (s.at === 'recall') {
-          if (!recallAt) { const rt = route(cur, BASE[p.side]); let d = 0.04, a0 = cur; recallAt = cur; for (const q of rt) { const dd = dist(a0, q); if (dd >= d) { recallAt = [a0[0] + ((q[0] - a0[0]) / dd) * d, a0[1] + ((q[1] - a0[1]) / dd) * d]; break } d -= dd; a0 = q; recallAt = q } }
+          // a recall is channelled on the spot where he stands when it starts: no walking towards the base first
+          if (t < s.deadline) continue
+          if (!recallAt) { if (dist(cur, BASE[p.side]) < 0.15) { done.add(s); continue } recallAt = cur } // already at home: nothing to recall from
           at = recallAt
         } else at = s.at
         const here = dist(cur, at) < 0.012
-        if (here) { done.add(s); if (!dwell || s.lock) dwell = { s, at }; continue }
-        const tt = travelTime(at, v), due = committedStop === s || t >= s.deadline - tt - 1
+        if (here) { if (!s.lock) done.add(s); if (!dwell || s.lock) dwell = { s, at }; continue }
+        const tt = travelTime(s, at, v, t), due = committedStop === s || t >= s.deadline - tt - 1
         if (s.maxTravel !== undefined && committedStop !== s && tt > s.maxTravel) { done.add(s); continue }
         if (!due) continue
         if (s.optional && committedStop !== s && tt > 20) { done.add(s); continue }
@@ -248,7 +270,7 @@ function buildChoreo(r: MatchResult): Choreo {
   const standAt = (i: number, t: number): XY => { let k = Math.max(0, Math.min(T, Math.round(t))); const f = frameAt(k); if (k >= f.deadFrom[i] && k < f.respawnAt[i]) k = Math.max(0, Math.round(f.deadFrom[i]) - 2); return [first[i][2 * k], first[i][2 * k + 1]] }
   const spots = new Map<GameEvent, XY>()
   let pos = first, where = standAt
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < PASSES; pass++) {
     const withKills: Stop[][] = stops.map((l) => [...l])
     for (const e of killEvents) {
       const v = e.victim as number, K = where(v, e.t - 1)
