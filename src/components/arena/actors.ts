@@ -35,6 +35,9 @@ export function buildActors(r: MatchResult): Actors {
 
   // ---- champions ----
   const ringGeo = own(new THREE.RingGeometry(1.5, 1.9, 28)), padMat = { blue: own(new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.8, side: THREE.DoubleSide })), red: own(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8, side: THREE.DoubleSide })) }
+  const pedGeo = { base: own(new THREE.CylinderGeometry(1.5, 1.75, 0.7, 20)), stem: own(new THREE.CylinderGeometry(0.28, 0.75, 2.0, 14)), cap: own(new THREE.CylinderGeometry(0.62, 0.62, 0.18, 16)) }
+  const pedMat = { blue: own(new THREE.MeshStandardMaterial({ color: BLUE, roughness: 0.35, metalness: 0.5 })), red: own(new THREE.MeshStandardMaterial({ color: RED, roughness: 0.35, metalness: 0.5 })) }
+  const pedGold = own(new THREE.MeshStandardMaterial({ color: 0xe8c66a, roughness: 0.3, metalness: 0.8 }))
   const champs = r.parts.map((p) => {
     const c = p.side === 'blue' ? BLUE : RED
     const g = new THREE.Group()
@@ -42,8 +45,14 @@ export function buildActors(r: MatchResult): Actors {
     const d = discSprite(CHAMP_BY_ID[p.champId].icon, 4.4, c); d.group.position.y = CHAMP_Y
     const name = labelSprite(5.2); name.sprite.position.y = CHAMP_Y + 3.9; name.set(p.ign)
     const lvl = labelSprite(2.2); lvl.sprite.position.set(2, CHAMP_Y - 1.8, 0)
-    g.add(ring, d.group, name.sprite, lvl.sprite); group.add(g)
-    return { g, d, lvl, ring, side: p.side }
+    // a board-game piece: a turned team-coloured base and stem under the floating portrait coin
+    const ped = new THREE.Group()
+    const baseM = new THREE.Mesh(pedGeo.base, pedMat[p.side]), stemM = new THREE.Mesh(pedGeo.stem, pedMat[p.side]), capM = new THREE.Mesh(pedGeo.cap, pedGold)
+    baseM.position.y = 0.35; stemM.position.y = 1.5; capM.position.y = 2.55
+    for (const m of [baseM, stemM, capM]) m.castShadow = true
+    ped.add(baseM, stemM, capM); ped.position.y = 0.05
+    g.add(ring, ped, d.group, name.sprite, lvl.sprite); group.add(g)
+    return { g, d, lvl, ring, ped, side: p.side }
   })
 
   // ---- minions: real minion portraits on image standees, one instanced mesh per side and kind ----
@@ -114,6 +123,9 @@ export function buildActors(r: MatchResult): Actors {
       c.d.group.position.y = CHAMP_Y + walk * Math.abs(Math.sin(t * 9 + i)) * 0.7
       c.d.sprite.material.rotation = walk * Math.sin(t * 9 + i) * 0.12
       c.d.sprite.material.color.setScalar(dead ? 0.35 : 1); c.ring.visible = true
+      // the piece slides tilted into its walk and sinks flat when dead
+      c.ped.rotation.z = walk * Math.sin(t * 9 + i) * 0.1; c.ped.scale.y = dead ? 0.35 : 1
+      c.d.group.position.y -= dead ? 1.4 : 0
       c.lvl.set(String(f.level[i]), '#ffe9a8')
     })
 
