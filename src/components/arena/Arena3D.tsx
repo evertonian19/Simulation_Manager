@@ -29,10 +29,10 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     if (!ok) return
     const el = host.current!
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1))
     renderer.setClearColor(0x2a3a33)
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; let shadowTick = 0; renderer.shadowMap.needsUpdate = true
     renderer.domElement.className = 'ar-canvas'
     el.insertBefore(renderer.domElement, el.firstChild)
 
@@ -62,6 +62,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     const loop = () => {
       const now = performance.now(), dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now
       const t = Math.min(timeRef.current, lastT), f = result.frames[Math.min(result.frames.length - 1, Math.floor(t / 10))]
+      if (++shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true // shadows refresh every third frame
       rift.update(f, t, camera.position)
       actors.update(t, dt, camera.position)
       channels.update(t, actors.pos)

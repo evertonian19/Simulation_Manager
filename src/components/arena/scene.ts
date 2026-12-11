@@ -70,7 +70,7 @@ export function buildRift(r: MatchResult): Rift {
 
   group.add(new THREE.HemisphereLight(0xdcecff, 0x6a7a52, 2.9))
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(-40, 80, 60)
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 220 })
   sun.target.position.set(W / 2, 0, W / 2); group.add(sun, sun.target)
 
@@ -84,8 +84,10 @@ export function buildRift(r: MatchResult): Rift {
   const glow = (c: number) => own(new THREE.MeshBasicMaterial({ color: c }))
   const spinners: THREE.Object3D[] = []
   // the game's own models replace the placeholder shapes as soon as they have loaded
+  const dressMats = new Map<THREE.Texture, THREE.Material>()
   const dress = (holder: THREE.Object3D, hide: THREE.Object3D[], key: string, at: THREE.Vector3) => withModel(key, (m) => {
-    const mesh = new THREE.Mesh(m.geometry, own(new THREE.MeshLambertMaterial({ map: m.map, emissive: 0x222a33 })))
+    let mt = dressMats.get(m.map); if (!mt) { mt = own(new THREE.MeshLambertMaterial({ map: m.map, emissive: 0x222a33 })); dressMats.set(m.map, mt) }
+    const mesh = new THREE.Mesh(m.geometry, mt)
     mesh.rotation.y = Math.atan2(W / 2 - at.x, W / 2 - at.z) // turned towards the middle of the map
     mesh.castShadow = true; holder.add(mesh); hide.forEach((h) => { h.visible = false })
   })
