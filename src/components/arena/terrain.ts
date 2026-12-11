@@ -7,6 +7,7 @@ import { buildStaticMap } from '../battlemap/staticLayer'
 
 const MAP_URL = `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VERSION}/img/map/map11.png`
 const DETAIL_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_toplane_ground_a.png'
+const TINT_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/info/map11/grasstint_srx.png'
 const N = WALK_N
 const blockedAt = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : WALK_ROWS[y].charCodeAt(x) !== 49 ? 1 : 0)
 
@@ -34,20 +35,30 @@ export function groundTexture(onReady?: () => void): THREE.CanvasTexture {
   const ctx = cv.getContext('2d')!
   ctx.drawImage(buildStaticMap(2048), 0, 0)
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-  const img = new Image(); img.crossOrigin = 'anonymous'
-  img.onload = () => {
+  // the game's own top-down ground colour map (real layout and colours, but only 256 px) under the minimap's exact outlines
+  const load = (url: string) => new Promise<HTMLImageElement | null>((res) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = url })
+  Promise.all([load(MAP_URL), load(TINT_URL)]).then(([img, tint]) => {
+    if (!img) return
+    const S = 2048, tc = document.createElement('canvas'); tc.width = tc.height = S
+    const tx = tc.getContext('2d')!
+    if (tint) { tx.imageSmoothingQuality = 'high'; tx.drawImage(tint, 0, 10, 256, 236, 0, 0, S, S) } // the picture has a dark margin top and bottom
+    const tp = tint ? tx.getImageData(0, 0, S, S).data : null
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(img, 0, 0, 2048, 2048)
-    // the minimap is 512 px: a little deterministic grain keeps the enlargement from looking like smeared paint
-    const d = ctx.getImageData(0, 0, 2048, 2048), p = d.data
+    ctx.drawImage(img, 0, 0, S, S)
+    const d = ctx.getImageData(0, 0, S, S), p = d.data
     for (let i = 0, k = 0; i < p.length; i += 4, k++) {
-      const g = (hash2(k % 2048, (k / 2048) | 0) - 0.5) * 14, lum = (p[i] + p[i + 1] + p[i + 2]) / 3, w = Math.max(0, 1 - lum / 40) // near-black rock/void becomes mossy dark green
-      p[i] = p[i] * (1 - w) + 44 * w + g; p[i + 1] = p[i + 1] * (1 - w) + 66 * w + g; p[i + 2] = p[i + 2] * (1 - w) + 46 * w + g
+      const g = (hash2(k % S, (k / S) | 0) - 0.5) * 12, lum = (p[i] + p[i + 1] + p[i + 2]) / 3, wall = Math.max(0, 1 - lum / 40)
+      const water = p[i + 2] > p[i] + 40 && p[i + 2] > 100 ? 1 : 0
+      let r = p[i], gg = p[i + 1], b = p[i + 2]
+      if (tp && !water) { // the real colours replace the schematic's flat paint; walls become dark mossy versions of them
+        const k4 = i, f = 1.35 * (1 - 0.55 * wall)
+        r = Math.min(255, tp[k4] * f + 6); gg = Math.min(255, tp[k4 + 1] * f + 10); b = Math.min(255, tp[k4 + 2] * f + 4)
+      } else if (!tp) { r = r * (1 - wall) + 44 * wall; gg = gg * (1 - wall) + 66 * wall; b = b * (1 - wall) + 46 * wall }
+      p[i] = r + g; p[i + 1] = gg + g; p[i + 2] = b + g
     }
     ctx.putImageData(d, 0, 0)
     t.needsUpdate = true; onReady?.()
-  }
-  img.src = MAP_URL
+  })
   return t
 }
 
@@ -88,8 +99,8 @@ export function buildFoliage(W: number) {
   for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
     if (!blockedAt(x, y)) continue
     const near = blockedAt(x - 1, y) + blockedAt(x + 1, y) + blockedAt(x, y - 1) + blockedAt(x, y + 1)
-    if (near < 4 && hash2(x, y) < 0.4) spots.push([x, y])
-    else if (near === 4 && hash2(x + 9, y + 3) < 0.07) spots.push([x, y])
+    if (near < 4 && hash2(x, y) < 0.12) spots.push([x, y])
+    else if (near === 4 && hash2(x + 9, y + 3) < 0.015) spots.push([x, y])
   }
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.8, 5), leafGeo = new THREE.ConeGeometry(0.6, 1.7, 6), rockGeo = new THREE.DodecahedronGeometry(0.7)
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3524 }), leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rockMat = new THREE.MeshLambertMaterial({ color: 0x77786f, flatShading: true })
@@ -106,7 +117,7 @@ export function buildFoliage(W: number) {
   group.add(trunks, leaves, stones)
   // stone platforms under the nexus areas
   const platGeo = new THREE.CylinderGeometry(9, 10, 0.5, 28), platMat = new THREE.MeshLambertMaterial({ color: 0x9a9ca3, flatShading: true })
-  for (const side of ['blue', 'red'] as const) { const p = new THREE.Mesh(platGeo, platMat); p.position.set(BASE[side][0] * W, 0.2, BASE[side][1] * W); group.add(p) }
+  // (no platform discs: the ground picture already shows the real base floor)
   const dispose = () => { for (const g of [trunkGeo, leafGeo, rockGeo, platGeo, trunkMat, leafMat, rockMat, platMat] as { dispose(): void }[]) g.dispose(); trunks.dispose(); leaves.dispose(); stones.dispose() }
   return { group, dispose }
 }
