@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DDRAGON_VERSION, SEASON } from '../data'
 import { CondMeter } from '../components/Condition'
 import { ChampIcon } from '../components/Portraits'
@@ -6,7 +6,7 @@ import { GoldGraph } from '../components/GoldGraph'
 import { KillFeed } from '../components/KillFeed'
 import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { ScoreboardLck } from '../components/ScoreboardLck'
-import { BattleMap } from '../components/battlemap/BattleMap'
+const Arena3D = lazy(() => import('../components/arena/Arena3D').then((m) => ({ default: m.Arena3D })))
 import { MatchIntro } from '../components/MatchIntro'
 import { DRAGON_KEY } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
@@ -63,6 +63,8 @@ export function MatchScreen() {
   const [, force] = useState(0)
   const [playing, setPlaying] = useState(false) // starts when the opening is over
   const [speed, setSpeed] = useState(1)
+  const [wide, setWide] = useState(() => { try { return localStorage.getItem('mhWide') === '1' } catch { return false } })
+  const toggleWide = () => setWide((w) => { try { localStorage.setItem('mhWide', w ? '0' : '1') } catch { /* private mode */ } return !w })
   const [banner, setBanner] = useState<Banner | null>(null)
   const r = result!
   const end = r.duration
@@ -129,7 +131,7 @@ export function MatchScreen() {
   }
 
   return (
-    <div className="lol mh-wrap" data-bc={bc.theme}>
+    <div className={`lol mh-wrap ${wide ? 'wide' : ''}`} data-bc={bc.theme}>
       {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} wordmark={bc.wordmark} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
       <ScoreboardLck r={r} f={f} t={t} drakes={drakes} label={bc.label} game={(live?.games.length ?? 0) + 1} />
 
@@ -138,14 +140,15 @@ export function MatchScreen() {
         <Btn kind="ghost" onClick={() => setPlaying((p) => !p)}>{playing ? '⏸ 일시정지' : '▶ 재생'}</Btn>
         {SPEEDS.map((s) => <Btn key={s} kind={speed === s ? 'primary' : 'ghost'} onClick={() => setSpeed(s)}>{s}x</Btn>)}
         <Btn kind="ghost" onClick={skip}>⏭ 스킵</Btn>
+        <Btn kind={wide ? 'primary' : 'ghost'} onClick={toggleWide}>{wide ? '↙ 기본 화면' : '⛶ 큰화면'}</Btn>
         <div className="ml-auto"><Btn disabled={!finished} onClick={() => go('post')}>{finished ? '경기 결과 보기' : '경기 진행 중...'}</Btn></div>
       </div>
 
-      <div className="mh-main">
+      <div className={`mh-main ${wide ? 'wide' : ''}`}>
         <div className="mh-panel">{[0, 1, 2, 3, 4].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
         <div className="mh-center">
           <div className="mh-map">
-            <BattleMap result={r} timeRef={timeRef} />
+            <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} /></Suspense>
             <KillFeed r={r} t={t} speed={speed} />
           </div>
           {banner && <div key={banner.key} className={`mh-banner ${banner.side} ${banner.epic ? 'epic' : ''}`}>{banner.text}</div>}
