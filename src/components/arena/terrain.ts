@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { WALK_N, WALK_ROWS } from '../../engine/walkMask'
 import { DDRAGON_VERSION } from '../../data'
-import { CAMPS, lanePaths } from '../../engine/mapGeo'
+import { CAMPS, OBJ_POS, lanePaths } from '../../engine/mapGeo'
 import { buildStaticMap } from '../battlemap/staticLayer'
 
 const MAP_URL = `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VERSION}/img/map/map11.png`
@@ -31,6 +31,7 @@ function blurred(rad: number): Float32Array {
   return a
 }
 
+const PITS: [number, number, number][] = [...CAMPS.map((c) => [c.pos[0], c.pos[1], 0.034] as [number, number, number]), [OBJ_POS.dragon[0], OBJ_POS.dragon[1], 0.06], [OBJ_POS.baron[0], OBJ_POS.baron[1], 0.06]]
 export const hash2 = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }
 
 /** Ground texture: the real minimap (once it has loaded) over the vector map that is shown meanwhile or if the image cannot be had. */
@@ -73,7 +74,9 @@ export function buildTerrain(map: THREE.Texture, W: number) {
   for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) {
     const i = y * V + x, wall = h[i], edge = x < 3 || y < 3 || x > N - 3 || y > N - 3 ? 1 : 0
     const up = Math.max(0, wall - 0.25) / 0.75 // flat floor until a wall is near, then a soft ridge
-    pos[3 * i] = (x / N) * W; pos[3 * i + 1] = up * up * (2.6 + 1.2 * hash2(x, y)) + edge * 3; pos[3 * i + 2] = (y / N) * W
+    let rim = 0 // a low earthen lip around every camp and the dragon / baron pits, so they read as pits while the floor (where the units stand) stays flat
+    for (const [cx, cy, r0] of PITS) { const d = Math.hypot(x / N - cx, y / N - cy); rim = Math.max(rim, Math.exp(-(((d - r0) / (r0 * 0.28)) ** 2))) }
+    pos[3 * i] = (x / N) * W; pos[3 * i + 1] = up * up * (2.6 + 1.2 * hash2(x, y)) + edge * 3 + rim * 0.55; pos[3 * i + 2] = (y / N) * W
     uv[2 * i] = x / N; uv[2 * i + 1] = 1 - y / N
   }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = y * V + x; idx.push(a, a + V, a + 1, a + 1, a + V, a + V + 1) }
