@@ -7,6 +7,8 @@ import { buildStaticMap } from '../battlemap/staticLayer'
 
 const MAP_URL = `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VERSION}/img/map/map11.png`
 const DETAIL_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_toplane_ground_a.png'
+const PATCH_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_midlane_ground_a.png' // a real painted top-down ground piece: grass, dirt paths and flagstones
+const PATCH_RECT = [140, 1050, 800] as const // x, y, size of the open-ground part of that piece
 const TINT_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/info/map11/grasstint_srx.png'
 const N = WALK_N
 const blockedAt = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : WALK_ROWS[y].charCodeAt(x) !== 49 ? 1 : 0)
@@ -77,19 +79,30 @@ export function buildTerrain(map: THREE.Texture, W: number) {
   // the game's own ground paint (grass, packed earth, flagstones) tiled finely over the minimap colours: the minimap decides where things are, the tile gives the surface its grain
   const detail = new THREE.TextureLoader().setCrossOrigin('anonymous').load(DETAIL_URL, (t) => { t.needsUpdate = true })
   detail.wrapS = detail.wrapT = THREE.MirroredRepeatWrapping; detail.colorSpace = THREE.SRGBColorSpace; detail.anisotropy = 8
+  // the painted ground piece, cropped to its open part and tiled over the minimap colours once it has loaded (patchMix stays 0 until then, or forever if it cannot be had)
+  const patchMix = { value: 0 }
+  const patchCv = document.createElement('canvas'); patchCv.width = patchCv.height = 1024
+  const patch = new THREE.CanvasTexture(patchCv); patch.wrapS = patch.wrapT = THREE.MirroredRepeatWrapping; patch.colorSpace = THREE.SRGBColorSpace; patch.anisotropy = 8
+  const pim = new Image(); pim.crossOrigin = 'anonymous'
+  pim.onload = () => { patchCv.getContext('2d')!.drawImage(pim, PATCH_RECT[0], PATCH_RECT[1], PATCH_RECT[2], PATCH_RECT[2], 0, 0, 1024, 1024); patch.needsUpdate = true; patchMix.value = 1 }
+  pim.src = PATCH_URL
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 })
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.detailMap = { value: detail }
+    sh.uniforms.detailMap = { value: detail }; sh.uniforms.patchMap = { value: patch }; sh.uniforms.patchMix = patchMix
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvDet = uv;')
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;\nuniform sampler2D detailMap;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;\nuniform sampler2D detailMap;\nuniform sampler2D patchMap;\nuniform float patchMix;')
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 d1 = texture2D(detailMap, vDet * 9.0).rgb, d2 = texture2D(detailMap, vDet * 47.0 + 0.37).rgb;
       float l1 = dot(d1, vec3(0.333)), l2 = dot(d2, vec3(0.333));
       diffuseColor.rgb *= clamp(0.35 + l1 * 1.5, 0.5, 1.5) * clamp(0.6 + l2 * 0.9, 0.7, 1.3);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.7 + d1 * 1.1), 0.35);`)
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.7 + d1 * 1.1), 0.35);
+      // painted ground over open land (not over water or the dark walls), at two scales so the repeat is hard to spot
+      vec3 pc = texture2D(patchMap, vDet * 6.0).rgb * 0.65 + texture2D(patchMap, vDet * 2.3 + 0.21).rgb * 0.35;
+      float bl = dot(diffuseColor.rgb, vec3(0.333)), isWater = step(diffuseColor.r + 0.12, diffuseColor.b);
+      diffuseColor.rgb = mix(diffuseColor.rgb, pc * 3.2, patchMix * 0.92 * smoothstep(0.05, 0.16, bl) * (1.0 - isWater));`)
   }
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true
-  return { mesh, geo, mat: mesh.material as THREE.Material, extra: [detail] }
+  return { mesh, geo, mat: mesh.material as THREE.Material, extra: [detail, patch] }
 }
 
 /** Low-poly trees on the walls next to the paths and a few boulders; stone discs under the two bases. All deterministic. */
