@@ -148,7 +148,7 @@ export function MatchScreen() {
         <div className="mh-panel">{[0, 1, 2, 3, 4].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
         <div className="mh-center">
           <div className="mh-map">
-            <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} /></Suspense>
+            <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} topDown={wide} /></Suspense>
             <KillFeed r={r} t={t} speed={speed} />
           </div>
           {banner && <div key={banner.key} className={`mh-banner ${banner.side} ${banner.epic ? 'epic' : ''}`}>{banner.text}</div>}

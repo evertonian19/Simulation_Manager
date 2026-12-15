@@ -13,9 +13,10 @@ import '../../styles/arena.css'
 const webglOk = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } }
 const DIST_WIDE = 128, DIST_CLOSE = 24
 const TILT = new THREE.Vector3(0, 0.74, 0.67).normalize() // camera sits south of its target, looking north
+const TILT_TOP = new THREE.Vector3(0, 0.92, 0.39).normalize() // big-screen mode: almost straight down, like the real game's map view
 
 /** 3D broadcast view of the rift. `timeRef` is the game clock (s). The camera follows the action by itself; dragging, scrolling or clicking the minimap takes it over. */
-export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { current: number } }) {
+export function Arena3D({ result, timeRef, topDown = false }: { result: MatchResult; timeRef: { current: number }; /** steeper, more top-down camera angle */ topDown?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const reasonEl = useRef<HTMLSpanElement>(null)
@@ -42,7 +43,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     const controls = new MapControls(camera, renderer.domElement)
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.45; controls.minDistance = 12; controls.maxDistance = 170
     const tgt = new THREE.Vector3(W / 2, 0, W * 0.52); let dist = DIST_WIDE
-    const place = () => { camera.position.copy(tgt).addScaledVector(TILT, dist); camera.lookAt(tgt); controls.target.copy(tgt) }
+    const place = () => { camera.position.copy(tgt).addScaledVector(topDown ? TILT_TOP : TILT, dist); camera.lookAt(tgt); controls.target.copy(tgt) }
     place(); controls.update()
     controls.addEventListener('start', () => { if (autoRef.current) setMode(false) })
 
@@ -91,7 +92,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
     }
     raf = requestAnimationFrame(loop)
     return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); rift.dispose(); actors.dispose(); fx.dispose(); channels.dispose(); renderer.dispose(); renderer.domElement.remove() }
-  }, [ok, result, timeRef])
+  }, [ok, result, timeRef, topDown])
 
   if (!ok) return <BattleMap result={result} timeRef={timeRef} />
   return (

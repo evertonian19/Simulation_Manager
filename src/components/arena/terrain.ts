@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { WALK_N, WALK_ROWS } from '../../engine/walkMask'
 import { DDRAGON_VERSION } from '../../data'
+import { CAMPS, lanePaths } from '../../engine/mapGeo'
 import { buildStaticMap } from '../battlemap/staticLayer'
 
 const MAP_URL = `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VERSION}/img/map/map11.png`
@@ -98,25 +99,39 @@ export function buildFoliage(W: number) {
   for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
     if (!blockedAt(x, y)) continue
     const near = blockedAt(x - 1, y) + blockedAt(x + 1, y) + blockedAt(x, y - 1) + blockedAt(x, y + 1)
-    if (near < 4 && hash2(x, y) < 0.12) spots.push([x, y])
-    else if (near === 4 && hash2(x + 9, y + 3) < 0.015) spots.push([x, y])
+    if (near < 4 && hash2(x, y) < 0.34) spots.push([x, y])
+    else if (near === 4 && hash2(x + 9, y + 3) < 0.07) spots.push([x, y])
   }
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.8, 5), leafGeo = new THREE.ConeGeometry(0.6, 1.7, 6), rockGeo = new THREE.DodecahedronGeometry(0.7)
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3524 }), leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rockMat = new THREE.MeshLambertMaterial({ color: 0x77786f, flatShading: true })
   const trees = spots.filter(([x, y]) => hash2(x * 3, y * 5) > 0.15), rocks = spots.filter(([x, y]) => hash2(x * 3, y * 5) <= 0.15)
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length), leaves = new THREE.InstancedMesh(leafGeo, leafMat, trees.length), stones = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length)
+  const topGeo = new THREE.ConeGeometry(0.45, 1.3, 6), bushGeo = new THREE.IcosahedronGeometry(0.55, 0), bushMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length), leaves = new THREE.InstancedMesh(leafGeo, leafMat, trees.length), tops = new THREE.InstancedMesh(topGeo, leafMat, trees.length), stones = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length)
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color()
   trees.forEach(([x, y], i) => {
     const s = 0.8 + hash2(x, y * 2) * 0.9, px = (x + 0.5 + (hash2(y, x) - 0.5) * 0.8) * cell, pz = (y + 0.5 + (hash2(x, y + 7) - 0.5) * 0.8) * cell, base = 1.1
     m.compose(new THREE.Vector3(px, base + 0.4 * s, pz), q, new THREE.Vector3(s, s, s)); trunks.setMatrixAt(i, m)
     m.compose(new THREE.Vector3(px, base + 1.8 * s, pz), q, new THREE.Vector3(s, s * (0.9 + hash2(y, x) * 0.5), s)); leaves.setMatrixAt(i, m)
-    leaves.setColorAt(i, c.setHSL(0.3 + hash2(x, y) * 0.06, 0.45, 0.2 + hash2(y, x * 3) * 0.1))
+    m.compose(new THREE.Vector3(px, base + 2.9 * s, pz), q, new THREE.Vector3(s, s, s)); tops.setMatrixAt(i, m)
+    const col = c.setHSL(0.3 + hash2(x, y) * 0.06, 0.45, 0.2 + hash2(y, x * 3) * 0.1)
+    leaves.setColorAt(i, col); tops.setColorAt(i, col)
   })
+  // brush: low leafy clumps at the jungle walls and around every camp, kept off the lanes
+  const laneDist = (x: number, y: number) => { let best = 9; for (const pts of Object.values(lanePaths)) for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); best = Math.min(best, Math.hypot(x - ax - dx * u, y - ay - dy * u)) } return best }
+  const bushes: [number, number, number][] = []
+  for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) {
+    if (blockedAt(x, y)) continue
+    const near = blockedAt(x - 1, y) + blockedAt(x + 1, y) + blockedAt(x, y - 1) + blockedAt(x, y + 1)
+    if (near > 0 && hash2(x + 21, y + 5) < 0.18 && laneDist((x + 0.5) / N, (y + 0.5) / N) > 0.05) bushes.push([(x + 0.5 + (hash2(y, x + 3) - 0.5) * 0.7) * cell, (y + 0.5 + (hash2(x + 3, y) - 0.5) * 0.7) * cell, 0.8 + hash2(x, y) * 0.9])
+  }
+  for (const camp of CAMPS) for (let k = 0; k < 5; k++) { const a = hash2(camp.pos[0] * 99, k) * 6.28 + k * 1.2, r = (0.03 + hash2(k, camp.pos[1] * 77) * 0.012) * W; bushes.push([camp.pos[0] * W + Math.cos(a) * r, camp.pos[1] * W + Math.sin(a) * r, 0.9 + hash2(k, a) * 0.6]) }
+  const brush = new THREE.InstancedMesh(bushGeo, bushMat, bushes.length)
+  bushes.forEach(([bx, bz, bs], i) => { m.compose(new THREE.Vector3(bx, 0.55 * bs, bz), q, new THREE.Vector3(bs * 1.5, bs * 0.8, bs * 1.5)); brush.setMatrixAt(i, m); brush.setColorAt(i, c.setHSL(0.27 + hash2(i, 3) * 0.07, 0.55, 0.26 + hash2(3, i) * 0.1)) })
   rocks.forEach(([x, y], i) => { const s = 0.7 + hash2(x, y) * 1.3; m.compose(new THREE.Vector3((x + 0.5) * cell, 1.2, (y + 0.5) * cell), q, new THREE.Vector3(s, s * 0.7, s)); stones.setMatrixAt(i, m) })
-  group.add(trunks, leaves, stones)
+  group.add(trunks, leaves, tops, stones, brush)
   // stone platforms under the nexus areas
   const platGeo = new THREE.CylinderGeometry(9, 10, 0.5, 28), platMat = new THREE.MeshLambertMaterial({ color: 0x9a9ca3, flatShading: true })
   // (no platform discs: the ground picture already shows the real base floor)
-  const dispose = () => { for (const g of [trunkGeo, leafGeo, rockGeo, platGeo, trunkMat, leafMat, rockMat, platMat] as { dispose(): void }[]) g.dispose(); trunks.dispose(); leaves.dispose(); stones.dispose() }
+  const dispose = () => { for (const g of [trunkGeo, leafGeo, topGeo, bushGeo, rockGeo, platGeo, trunkMat, leafMat, bushMat, rockMat, platMat] as { dispose(): void }[]) g.dispose(); trunks.dispose(); leaves.dispose(); tops.dispose(); brush.dispose(); stones.dispose() }
   return { group, dispose }
 }
