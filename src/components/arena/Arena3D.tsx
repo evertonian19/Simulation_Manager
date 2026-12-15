@@ -48,8 +48,7 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
 
     const rift = buildRift(result); scene.add(rift.group)
     const actors = buildActors(result); scene.add(actors.group)
-    const fx = buildFx(result); scene.add(fx.group)
-    const channels = buildChannels(result); scene.add(channels.group)
+    const fx = buildFx(result), channels = buildChannels(result) // kept for disposal; effects are not shown (clean view)
     const director = new Director()
 
     const fit = () => { const w = Math.max(200, el.clientWidth), h = Math.max(200, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
@@ -65,9 +64,6 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
       if (++shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true // shadows refresh every third frame
       rift.update(f, t, camera.position)
       actors.update(t, dt, camera.position)
-      channels.update(t, actors.pos)
-      for (const d of actors.deaths) fx.minionDeath(d.x, d.z, d.side)
-      fx.update(t, dt, actors.pos, result.parts.map((_, i) => !(t >= f.deadFrom[i] && t < f.respawnAt[i])))
 
       if (jump.current) { tgt.set(jump.current.x, 0, jump.current.z); dist = Math.min(dist, 60); jump.current = null; place() }
       if (autoRef.current) {
@@ -84,9 +80,6 @@ export function Arena3D({ result, timeRef }: { result: MatchResult; timeRef: { c
       } else controls.update()
       prevT = t
 
-      // shake on kills and falling structures
-      const shake = result.events.reduce((a, e) => (e.t <= t && t - e.t < 0.5 && (e.type === 'kill' || e.type === 'tower' || e.type === 'inhib' || e.type === 'nexus') ? Math.max(a, (1 - (t - e.t) / 0.5) * (e.type === 'kill' ? 0.35 : 0.9)) : a), 0)
-      if (shake > 0) camera.position.add(new THREE.Vector3(Math.sin(now * 0.09), Math.cos(now * 0.11), Math.sin(now * 0.07)).multiplyScalar(shake))
       renderer.render(scene, camera)
 
       // where the camera looks, on the corner map

@@ -10,7 +10,7 @@ import { MINION_ART } from '../monsters'
 import { MODELS, withModel } from './models'
 import { lanePaths } from '../../engine/mapGeo'
 import { shadowGeometry, standeeGeometry, standeeMaterials, yawToCamera } from './standee'
-import { W, discSprite, labelSprite, world } from './scene'
+import { W, discSprite, world } from './scene'
 
 const BLUE = 0x3b9cff, RED = 0xff4d5e
 export const CHAMP_Y = 4.2
@@ -43,16 +43,14 @@ export function buildActors(r: MatchResult): Actors {
     const g = new THREE.Group()
     const ring = new THREE.Mesh(ringGeo, padMat[p.side]); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08
     const d = discSprite(CHAMP_BY_ID[p.champId].icon, 4.4, c); d.group.position.y = CHAMP_Y
-    const name = labelSprite(5.2); name.sprite.position.y = CHAMP_Y + 3.9; name.set(p.ign)
-    const lvl = labelSprite(2.2); lvl.sprite.position.set(2, CHAMP_Y - 1.8, 0)
     // a board-game piece: a turned team-coloured base and stem under the floating portrait coin
     const ped = new THREE.Group()
     const baseM = new THREE.Mesh(pedGeo.base, pedMat[p.side]), stemM = new THREE.Mesh(pedGeo.stem, pedMat[p.side]), capM = new THREE.Mesh(pedGeo.cap, pedGold)
     baseM.position.y = 0.35; stemM.position.y = 1.5; capM.position.y = 2.55
     for (const m of [baseM, stemM, capM]) m.castShadow = true
     ped.add(baseM, stemM, capM); ped.position.y = 0.05
-    g.add(ring, ped, d.group, name.sprite, lvl.sprite); group.add(g)
-    return { g, d, lvl, ring, ped, side: p.side }
+    g.add(ring, ped, d.group); group.add(g) // just the portrait coin on its post: no name or level labels
+    return { g, d, ring, ped, side: p.side }
   })
 
   // ---- minions: real minion portraits on image standees, one instanced mesh per side and kind ----
@@ -126,7 +124,6 @@ export function buildActors(r: MatchResult): Actors {
       // the piece slides tilted into its walk and sinks flat when dead
       c.ped.rotation.z = walk * Math.sin(t * 9 + i) * 0.1; c.ped.scale.y = dead ? 0.35 : 1
       c.d.group.position.y -= dead ? 1.4 : 0
-      c.lvl.set(String(f.level[i]), '#ffe9a8')
     })
 
     // minions
