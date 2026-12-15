@@ -123,17 +123,17 @@ export function buildFoliage(W: number) {
     if (near < 4 && hash2(x, y) < 0.2) spots.push([x, y])
     else if (near === 4 && hash2(x + 9, y + 3) < 0.04) spots.push([x, y])
   }
-  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.8, 5), leafGeo = new THREE.ConeGeometry(0.6, 1.7, 6), rockGeo = new THREE.DodecahedronGeometry(0.7)
+  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.8, 5), leafGeo = new THREE.IcosahedronGeometry(0.95, 1), rockGeo = new THREE.DodecahedronGeometry(0.7)
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3524 }), leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rockMat = new THREE.MeshLambertMaterial({ color: 0x77786f, flatShading: true })
   const trees = spots.filter(([x, y]) => hash2(x * 3, y * 5) > 0.15), rocks = spots.filter(([x, y]) => hash2(x * 3, y * 5) <= 0.15)
-  const topGeo = new THREE.ConeGeometry(0.45, 1.3, 6), bushGeo = new THREE.IcosahedronGeometry(0.55, 0), bushMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })
+  const topGeo = new THREE.IcosahedronGeometry(0.62, 1), bushGeo = new THREE.IcosahedronGeometry(0.55, 0), bushMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length), leaves = new THREE.InstancedMesh(leafGeo, leafMat, trees.length), tops = new THREE.InstancedMesh(topGeo, leafMat, trees.length), stones = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length)
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color()
   trees.forEach(([x, y], i) => {
     const s = 0.8 + hash2(x, y * 2) * 0.9, px = (x + 0.5 + (hash2(y, x) - 0.5) * 0.8) * cell, pz = (y + 0.5 + (hash2(x, y + 7) - 0.5) * 0.8) * cell, base = 1.1
     m.compose(new THREE.Vector3(px, base + 0.4 * s, pz), q, new THREE.Vector3(s, s, s)); trunks.setMatrixAt(i, m)
-    m.compose(new THREE.Vector3(px, base + 1.8 * s, pz), q, new THREE.Vector3(s, s * (0.9 + hash2(y, x) * 0.5), s)); leaves.setMatrixAt(i, m)
-    m.compose(new THREE.Vector3(px, base + 2.9 * s, pz), q, new THREE.Vector3(s, s, s)); tops.setMatrixAt(i, m)
+    m.compose(new THREE.Vector3(px, base + 1.6 * s, pz), q, new THREE.Vector3(s * 1.15, s * (0.75 + hash2(y, x) * 0.3), s * 1.15)); leaves.setMatrixAt(i, m)
+    m.compose(new THREE.Vector3(px + (hash2(x, y + 4) - 0.5) * 0.6 * s, base + 2.35 * s, pz + (hash2(y, x + 4) - 0.5) * 0.6 * s), q, new THREE.Vector3(s, s * 0.9, s)); tops.setMatrixAt(i, m)
     const col = c.setHSL(0.3 + hash2(x, y) * 0.06, 0.5, 0.12 + hash2(y, x * 3) * 0.08)
     leaves.setColorAt(i, col); tops.setColorAt(i, col)
   })
