@@ -99,8 +99,8 @@ export function buildFoliage(W: number) {
   for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
     if (!blockedAt(x, y)) continue
     const near = blockedAt(x - 1, y) + blockedAt(x + 1, y) + blockedAt(x, y - 1) + blockedAt(x, y + 1)
-    if (near < 4 && hash2(x, y) < 0.34) spots.push([x, y])
-    else if (near === 4 && hash2(x + 9, y + 3) < 0.07) spots.push([x, y])
+    if (near < 4 && hash2(x, y) < 0.2) spots.push([x, y])
+    else if (near === 4 && hash2(x + 9, y + 3) < 0.04) spots.push([x, y])
   }
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.8, 5), leafGeo = new THREE.ConeGeometry(0.6, 1.7, 6), rockGeo = new THREE.DodecahedronGeometry(0.7)
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3524 }), leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rockMat = new THREE.MeshLambertMaterial({ color: 0x77786f, flatShading: true })
@@ -113,7 +113,7 @@ export function buildFoliage(W: number) {
     m.compose(new THREE.Vector3(px, base + 0.4 * s, pz), q, new THREE.Vector3(s, s, s)); trunks.setMatrixAt(i, m)
     m.compose(new THREE.Vector3(px, base + 1.8 * s, pz), q, new THREE.Vector3(s, s * (0.9 + hash2(y, x) * 0.5), s)); leaves.setMatrixAt(i, m)
     m.compose(new THREE.Vector3(px, base + 2.9 * s, pz), q, new THREE.Vector3(s, s, s)); tops.setMatrixAt(i, m)
-    const col = c.setHSL(0.3 + hash2(x, y) * 0.06, 0.45, 0.2 + hash2(y, x * 3) * 0.1)
+    const col = c.setHSL(0.3 + hash2(x, y) * 0.06, 0.5, 0.12 + hash2(y, x * 3) * 0.08)
     leaves.setColorAt(i, col); tops.setColorAt(i, col)
   })
   // brush: low leafy clumps at the jungle walls and around every camp, kept off the lanes
@@ -122,11 +122,11 @@ export function buildFoliage(W: number) {
   for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) {
     if (blockedAt(x, y)) continue
     const near = blockedAt(x - 1, y) + blockedAt(x + 1, y) + blockedAt(x, y - 1) + blockedAt(x, y + 1)
-    if (near > 0 && hash2(x + 21, y + 5) < 0.18 && laneDist((x + 0.5) / N, (y + 0.5) / N) > 0.05) bushes.push([(x + 0.5 + (hash2(y, x + 3) - 0.5) * 0.7) * cell, (y + 0.5 + (hash2(x + 3, y) - 0.5) * 0.7) * cell, 0.8 + hash2(x, y) * 0.9])
+    if (near > 0 && hash2(x + 21, y + 5) < 0.1 && laneDist((x + 0.5) / N, (y + 0.5) / N) > 0.05) bushes.push([(x + 0.5 + (hash2(y, x + 3) - 0.5) * 0.7) * cell, (y + 0.5 + (hash2(x + 3, y) - 0.5) * 0.7) * cell, 0.8 + hash2(x, y) * 0.9])
   }
   for (const camp of CAMPS) for (let k = 0; k < 5; k++) { const a = hash2(camp.pos[0] * 99, k) * 6.28 + k * 1.2, r = (0.03 + hash2(k, camp.pos[1] * 77) * 0.012) * W; bushes.push([camp.pos[0] * W + Math.cos(a) * r, camp.pos[1] * W + Math.sin(a) * r, 0.9 + hash2(k, a) * 0.6]) }
   const brush = new THREE.InstancedMesh(bushGeo, bushMat, bushes.length)
-  bushes.forEach(([bx, bz, bs], i) => { m.compose(new THREE.Vector3(bx, 0.55 * bs, bz), q, new THREE.Vector3(bs * 1.5, bs * 0.8, bs * 1.5)); brush.setMatrixAt(i, m); brush.setColorAt(i, c.setHSL(0.27 + hash2(i, 3) * 0.07, 0.55, 0.26 + hash2(3, i) * 0.1)) })
+  bushes.forEach(([bx, bz, bs], i) => { m.compose(new THREE.Vector3(bx, 0.55 * bs, bz), q, new THREE.Vector3(bs * 1.5, bs * 0.8, bs * 1.5)); brush.setMatrixAt(i, m); brush.setColorAt(i, c.setHSL(0.27 + hash2(i, 3) * 0.07, 0.55, 0.14 + hash2(3, i) * 0.08)) })
   rocks.forEach(([x, y], i) => { const s = 0.7 + hash2(x, y) * 1.3; m.compose(new THREE.Vector3((x + 0.5) * cell, 1.2, (y + 0.5) * cell), q, new THREE.Vector3(s, s * 0.7, s)); stones.setMatrixAt(i, m) })
   group.add(trunks, leaves, tops, stones, brush)
   // stone platforms under the nexus areas
