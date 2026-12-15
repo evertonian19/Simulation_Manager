@@ -8,7 +8,9 @@ import { buildStaticMap } from '../battlemap/staticLayer'
 const MAP_URL = `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VERSION}/img/map/map11.png`
 const DETAIL_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_toplane_ground_a.png'
 const PATCH_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_midlane_ground_a.png' // a real painted top-down ground piece: grass, dirt paths and flagstones
-const PATCH_RECT = [140, 1050, 800] as const // x, y, size of the open-ground part of that piece
+const SPLAT_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/terrainpaint/maps/mapgeometry/sr/base_srx_array_1_of_1.png' // whole-map paint mask: white = paved, magenta = open ground, black = jungle
+const PATCH_RECTS = [[140, 1050, 800], [900, 640, 300], [20, 880, 330]] as const // x, y, size in that piece: open ground mix, flagstones, grass
+const PATCH_RECT = PATCH_RECTS[0] // x, y, size of the open-ground part of that piece
 const TINT_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/info/map11/grasstint_srx.png'
 const N = WALK_N
 const blockedAt = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : WALK_ROWS[y].charCodeAt(x) !== 49 ? 1 : 0)
@@ -80,24 +82,30 @@ export function buildTerrain(map: THREE.Texture, W: number) {
   const detail = new THREE.TextureLoader().setCrossOrigin('anonymous').load(DETAIL_URL, (t) => { t.needsUpdate = true })
   detail.wrapS = detail.wrapT = THREE.MirroredRepeatWrapping; detail.colorSpace = THREE.SRGBColorSpace; detail.anisotropy = 8
   // the painted ground piece, cropped to its open part and tiled over the minimap colours once it has loaded (patchMix stays 0 until then, or forever if it cannot be had)
-  const patchMix = { value: 0 }
-  const patchCv = document.createElement('canvas'); patchCv.width = patchCv.height = 1024
+  const patchMix = { value: 0 }, splatMix = { value: 0 }
+  const patchCv = document.createElement('canvas'); patchCv.width = 1024; patchCv.height = 3072 // three 1024 tiles stacked: mix, stone, grass
   const patch = new THREE.CanvasTexture(patchCv); patch.wrapS = patch.wrapT = THREE.MirroredRepeatWrapping; patch.colorSpace = THREE.SRGBColorSpace; patch.anisotropy = 8
+  const splat = new THREE.Texture(); splat.colorSpace = THREE.NoColorSpace; splat.wrapS = splat.wrapT = THREE.ClampToEdgeWrapping; splat.minFilter = THREE.LinearFilter; splat.generateMipmaps = false
+  const sim = new Image(); sim.crossOrigin = 'anonymous'; sim.onload = () => { splat.image = sim; splat.needsUpdate = true; splatMix.value = 1 }; sim.src = SPLAT_URL
   const pim = new Image(); pim.crossOrigin = 'anonymous'
-  pim.onload = () => { patchCv.getContext('2d')!.drawImage(pim, PATCH_RECT[0], PATCH_RECT[1], PATCH_RECT[2], PATCH_RECT[2], 0, 0, 1024, 1024); patch.needsUpdate = true; patchMix.value = 1 }
+  pim.onload = () => { const cx = patchCv.getContext('2d')!; PATCH_RECTS.forEach((r, k) => cx.drawImage(pim, r[0], r[1], r[2], r[2], 0, k * 1024, 1024, 1024)); patch.needsUpdate = true; patchMix.value = 1 }
   pim.src = PATCH_URL
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 })
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.detailMap = { value: detail }; sh.uniforms.patchMap = { value: patch }; sh.uniforms.patchMix = patchMix
+    sh.uniforms.detailMap = { value: detail }; sh.uniforms.patchMap = { value: patch }; sh.uniforms.patchMix = patchMix; sh.uniforms.splatMap = { value: splat }; sh.uniforms.splatMix = splatMix
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvDet = uv;')
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;\nuniform sampler2D detailMap;\nuniform sampler2D patchMap;\nuniform float patchMix;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDet;\nuniform sampler2D detailMap;\nuniform sampler2D patchMap;\nuniform float patchMix;\nuniform sampler2D splatMap;\nuniform float splatMix;\nvec3 pT(float k, vec2 u){ return texture2D(patchMap, vec2(u.x, (fract(u.y) + k) / 3.0)).rgb; }')
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 d1 = texture2D(detailMap, vDet * 9.0).rgb, d2 = texture2D(detailMap, vDet * 47.0 + 0.37).rgb;
       float l1 = dot(d1, vec3(0.333)), l2 = dot(d2, vec3(0.333));
       diffuseColor.rgb *= clamp(0.35 + l1 * 1.5, 0.5, 1.5) * clamp(0.6 + l2 * 0.9, 0.7, 1.3);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.7 + d1 * 1.1), 0.35);
       // painted ground over open land (not over water or the dark walls), at two scales so the repeat is hard to spot
-      vec3 pc = texture2D(patchMap, vDet * 6.0).rgb * 0.65 + texture2D(patchMap, vDet * 2.3 + 0.21).rgb * 0.35;
+      vec3 sp = texture2D(splatMap, vec2(1.0 - vDet.x, vDet.y)).rgb;
+      float stoneW = splatMix * smoothstep(0.55, 0.85, min(sp.r, sp.g) + 0.0), grassW = splatMix * smoothstep(0.3, 0.7, sp.r) * (1.0 - stoneW) * 0.55;
+      vec3 pc = pT(0.0, vDet * 6.0) * 0.65 + pT(0.0, vDet * 2.3 + 0.21) * 0.35;
+      pc = mix(pc, pT(1.0, vDet * 9.0), stoneW);
+      pc = mix(pc, pT(2.0, vDet * 8.0), grassW);
       float bl = dot(diffuseColor.rgb, vec3(0.333)), isWater = step(diffuseColor.r + 0.12, diffuseColor.b);
       diffuseColor.rgb = mix(diffuseColor.rgb, pc * 3.2, patchMix * 0.92 * smoothstep(0.05, 0.16, bl) * (1.0 - isWater));`)
   }
