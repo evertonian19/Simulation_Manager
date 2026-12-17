@@ -1,0 +1,20 @@
+.se{position:relative;min-height:100vh;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;color:#f4f6ff;background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--tc) 38%,#070a12) 0%,#04060b 72%)}
+.se.loss{filter:saturate(.45)}
+.se h1{margin:0;font-size:84px;font-weight:900;letter-spacing:.16em;display:flex;flex-direction:column;align-items:center;line-height:1;text-shadow:0 0 40px var(--tc);animation:seIn .9s ease-out}
+.se h1 small{font-size:18px;letter-spacing:.3em;font-weight:600;margin-top:10px;color:#cdd6f2}
+@keyframes seIn{from{opacity:0;transform:scale(1.25)}to{opacity:1;transform:none}}
+.se-score{display:flex;align-items:center;gap:26px;animation:seIn 1.1s ease-out}
+.se-score b{font-size:96px;font-weight:900}.se-score i{font-size:60px;opacity:.6;font-style:normal}
+.se-names{margin:0;font-size:17px;letter-spacing:.08em;color:#c9d2ee}.se-names span{opacity:.5;margin:0 8px}
+.se-mvp{position:relative;display:flex;align-items:center;gap:18px;width:min(560px,92vw);padding:14px 20px;overflow:hidden;border:1px solid var(--tc);background:#0a0f1ccc}
+.se-mvp>.se-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right top;opacity:.28}
+.se-mvp>*{position:relative}.se-mvp div{display:flex;flex-direction:column;gap:3px;flex:1}
+.se-mvp small{font-size:11px;letter-spacing:.25em;color:var(--tc);filter:brightness(1.6)}
+.se-mvp b{font-size:28px}.se-mvp span{font-size:13px;color:#b9c4e8}
+.se-foot{margin:0;font-size:12px;color:#8190b8}
+.se-next{margin-top:8px;padding:12px 38px;font-size:16px;font-weight:700;letter-spacing:.1em;color:#fff;background:color-mix(in srgb,var(--tc) 60%,#000);border:1px solid var(--tc);cursor:pointer}
+.se-next:hover{filter:brightness(1.25)}
+.se-confetti{position:absolute;inset:0;pointer-events:none}
+.se-confetti i{position:absolute;top:-20px;left:calc(var(--i) * 2.8%);width:8px;height:14px;background:hsl(calc(var(--i) * 37),85%,60%);animation:seFall calc(3.5s + (var(--i) % 5) * .5s) linear infinite;animation-delay:calc((var(--i) % 9) * -.45s)}
+@keyframes seFall{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.se-confetti{display:none}}

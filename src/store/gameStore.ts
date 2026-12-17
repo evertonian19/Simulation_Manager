@@ -17,7 +17,7 @@ import { hashStr, makeRookie, rookieRealName } from '../engine/rookies'
 import { ROLES, type Patch, type Player, type Side } from '../types'
 import type { Concept, Style } from '../engine/tactics'
 
-export type Screen = 'title' | 'dashboard' | 'draft' | 'sides' | 'match' | 'post' | 'locker' | 'inbox' | 'squad' | 'opposition' | 'fixtures' | 'competition' | 'meta' | 'scouting'
+export type Screen = 'title' | 'dashboard' | 'draft' | 'sides' | 'match' | 'post' | 'seriesEnd' | 'locker' | 'inbox' | 'squad' | 'opposition' | 'fixtures' | 'competition' | 'meta' | 'scouting'
   | 'academy' | 'calendar'
   | 'standings' | 'roster' | 'schedule' // legacy ids (old saves / links) map to the new ones in go()
 /** Screens inside the management shell (the only ones the back/forward history tracks). */
@@ -226,7 +226,7 @@ export const useGame = create<State>()(
         }
         const next = endDay(season, recordSeries(season.cal, series.id, games))
         const mineW = games.filter((x) => x.winner === userTeam).length
-        set({ season: next, ...afterDay(get(), season, played), live: null, result: null, screen: 'locker', wrap: { game: g, mine: mineW, theirs: games.length - mineW, bestOf: series.bestOf, seed: live.gameSeed } })
+        set({ season: next, ...afterDay(get(), season, played), live: null, result: null, screen: 'seriesEnd', wrap: { game: g, mine: mineW, theirs: games.length - mineW, bestOf: series.bestOf, seed: live.gameSeed } })
       },
 
       holdTalk: (o) => set((st) => ({ condition: applyTalk(st.condition, o), live: st.live ? { ...st.live, focus: o.focus } : st.live })),
