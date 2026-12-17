@@ -88,6 +88,8 @@ export function MatchScreen() {
   const setSpeed = (v: number) => { setSpeedRaw(v); try { localStorage.setItem('mhSpeed', String(v)) } catch { /* private mode */ } }
   const [wide, setWide] = useState(() => { try { return localStorage.getItem('mhWide') === '1' } catch { return false } })
   const toggleWide = () => setWide((w) => { try { localStorage.setItem('mhWide', w ? '0' : '1') } catch { /* private mode */ } return !w })
+  const [fx, setFx] = useState(() => { try { return localStorage.getItem('mhFx') !== '0' } catch { return true } })
+  const toggleFx = () => setFx((v) => { try { localStorage.setItem('mhFx', v ? '0' : '1') } catch { /* private mode */ } return !v })
   const [banner, setBanner] = useState<Banner | null>(null)
   const r = result!
   const end = r.duration
@@ -184,6 +186,7 @@ export function MatchScreen() {
         <Btn kind="ghost" onClick={() => setPlaying((p) => !p)}>{playing ? '⏸ 일시정지' : '▶ 재생'}</Btn>
         {SPEEDS.map((s) => <Btn key={s} kind={speed === s ? 'primary' : 'ghost'} onClick={() => setSpeed(s)}>{s}x</Btn>)}
         <Btn kind="ghost" onClick={skip}>⏭ 스킵</Btn>
+        <Btn kind={fx ? 'primary' : 'ghost'} onClick={toggleFx}>{fx ? '✨ 이펙트 켬' : '이펙트 끔'}</Btn>
         <Btn kind={wide ? 'primary' : 'ghost'} onClick={toggleWide}>{wide ? '↙ 기본 화면' : '⛶ 큰화면'}</Btn>
         <div className="ml-auto"><Btn disabled={!finished} onClick={() => go('post')}>{finished ? '경기 결과 보기' : '경기 진행 중...'}</Btn></div>
       </div>
@@ -202,7 +205,7 @@ export function MatchScreen() {
         <div className="mh-panel">{[0, 1, 2, 3, 4].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
         <div className="mh-center">
           <div className="mh-map">
-            <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} topDown={wide} /></Suspense>
+            <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} topDown={wide} effects={fx} /></Suspense>
             <KillFeed r={r} t={t} speed={speed} />
           </div>
           {banner && (

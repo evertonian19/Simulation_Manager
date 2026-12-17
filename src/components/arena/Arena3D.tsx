@@ -16,7 +16,7 @@ const TILT = new THREE.Vector3(0, 0.74, 0.67).normalize() // camera sits south o
 const TILT_TOP = new THREE.Vector3(0, 0.92, 0.39).normalize() // big-screen mode: almost straight down, like the real game's map view
 
 /** 3D broadcast view of the rift. `timeRef` is the game clock (s). The camera follows the action by itself; dragging, scrolling or clicking the minimap takes it over. */
-export function Arena3D({ result, timeRef, topDown = false }: { result: MatchResult; timeRef: { current: number }; /** steeper, more top-down camera angle */ topDown?: boolean }) {
+export function Arena3D({ result, timeRef, topDown = false, effects = true }: { result: MatchResult; timeRef: { current: number }; /** steeper, more top-down camera angle */ topDown?: boolean; /** kill / objective / recall effects (off for weak machines) */ effects?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const reasonEl = useRef<HTMLSpanElement>(null)
@@ -50,6 +50,7 @@ export function Arena3D({ result, timeRef, topDown = false }: { result: MatchRes
     const rift = buildRift(result); scene.add(rift.group)
     const actors = buildActors(result); scene.add(actors.group)
     const fx = buildFx(result), channels = buildChannels(result)
+    if (effects) scene.add(fx.group, channels.group)
     const director = new Director()
 
     const fit = () => { const w = Math.max(200, el.clientWidth), h = Math.max(200, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
@@ -65,6 +66,11 @@ export function Arena3D({ result, timeRef, topDown = false }: { result: MatchRes
       if (++shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true // shadows refresh every third frame
       rift.update(f, t, camera.position)
       actors.update(t, dt, camera.position)
+      if (effects) {
+        channels.update(t, actors.pos)
+        for (const d of actors.deaths) fx.minionDeath(d.x, d.z, d.side)
+        fx.update(t, dt, actors.pos, result.parts.map((_, i) => !(t >= f.deadFrom[i] && t < f.respawnAt[i])))
+      }
 
       if (jump.current) { tgt.set(jump.current.x, 0, jump.current.z); dist = Math.min(dist, 60); jump.current = null; place() }
       if (autoRef.current) {
@@ -92,7 +98,7 @@ export function Arena3D({ result, timeRef, topDown = false }: { result: MatchRes
     }
     raf = requestAnimationFrame(loop)
     return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); rift.dispose(); actors.dispose(); fx.dispose(); channels.dispose(); renderer.dispose(); renderer.domElement.remove() }
-  }, [ok, result, timeRef, topDown])
+  }, [ok, result, timeRef, topDown, effects])
 
   if (!ok) return <BattleMap result={result} timeRef={timeRef} />
   return (
