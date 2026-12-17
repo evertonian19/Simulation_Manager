@@ -1,0 +1,17 @@
+.pog{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--tc) 35%,#06090f) 0%,#04060b 75%);color:#f4f6ff;animation:pogIn .6s ease-out}
+@keyframes pogIn{from{opacity:0}to{opacity:1}}
+.pog-head{display:flex;align-items:center;gap:14px;font-size:26px;font-weight:800;letter-spacing:.3em}
+.pog-row{display:flex;gap:22px;align-items:flex-end}
+.pog-card{position:relative;width:200px;height:300px;overflow:hidden;border:2px solid #3a4560;opacity:0;transform:translateY(40px);animation:pogCard .6s ease-out forwards;animation-delay:calc(var(--i) * .25s)}
+@keyframes pogCard{to{opacity:1;transform:none}}
+.pog-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(.5) saturate(.6);transition:filter .6s}
+.pog-card::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#04060bf0 0%,transparent 55%)}
+.pog-who{position:absolute;left:0;right:0;bottom:46px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:3px}
+.pog-who b{font-size:20px}.pog-who small{color:#b9c4e8;font-size:12px}
+.pog-line{position:absolute;left:0;right:0;bottom:8px;z-index:2;display:flex;justify-content:center;gap:10px;font-size:12px;color:#c9d2ee}
+.pog-line b{color:#fff}
+.pog.step2 .pog-card:not(.win){filter:grayscale(1) brightness(.55);transform:scale(.92);transition:all .7s}
+.pog.step2 .pog-card.win{border-color:var(--tc);box-shadow:0 0 40px var(--tc);transform:scale(1.18);transition:all .7s;z-index:3}
+.pog.step2 .pog-card.win .pog-art{filter:none}
+.pog-name{margin:14px 0 0;font-size:44px;font-weight:900;letter-spacing:.08em;animation:pogIn .6s ease-out;display:flex;flex-direction:column;align-items:center}
+.pog-name small{font-size:15px;font-weight:600;letter-spacing:.1em;color:var(--tc);filter:brightness(1.6)}

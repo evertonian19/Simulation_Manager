@@ -9,6 +9,7 @@ import { ScoreboardLck } from '../components/ScoreboardLck'
 const Arena3D = lazy(() => import('../components/arena/Arena3D').then((m) => ({ default: m.Arena3D })))
 import { MatchIntro } from '../components/MatchIntro'
 import { LoadingScreen } from '../components/LoadingScreen'
+import { PogReveal } from '../components/PogReveal'
 import { DRAGON_KEY, FLAT_ART } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
 import { itemIcon, itemName } from '../engine/items'
@@ -77,6 +78,7 @@ export function MatchScreen() {
   const { result, go, year, season, live, userTeam } = useGame()
   const bc = useBcTheme()
   const [intro, setIntro] = useState(true)
+  const [pog, setPog] = useState(false) // player-of-the-game reveal after the result banner
   const [loading, setLoading] = useState(false) // the champion-card loading screen between the opening and the game
   const timeRef = useRef(0)
   const evPtr = useRef(0)
@@ -129,9 +131,9 @@ export function MatchScreen() {
   useEffect(() => { if (finishedNow && outcome0.current !== null) playCue(outcome0.current ? 'win' : 'lose') }, [finishedNow]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!finishedNow) return
-    const id = setTimeout(() => go('post'), 2800)
+    const id = setTimeout(() => setPog(true), 2800)
     return () => clearTimeout(id)
-  }, [finishedNow, go])
+  }, [finishedNow])
 
   const endIntro = useCallback(() => { setIntro(false); setLoading(true) }, [])
   const endLoading = useCallback(() => { setLoading(false); setPlaying(true) }, [])
@@ -173,6 +175,7 @@ export function MatchScreen() {
   return (
     <div className={`lol mh-wrap ${wide ? 'wide' : ''}`} data-bc={bc.theme}>
       {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} wordmark={bc.wordmark} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
+      {pog && finishedNow && <PogReveal r={r} onDone={() => go('post')} />}
       {loading && <LoadingScreen r={r} game={(live?.games.length ?? 0) + 1} onDone={endLoading} />}
       <ScoreboardLck r={r} f={f} t={t} drakes={drakes} label={bc.label} game={(live?.games.length ?? 0) + 1} />
 
