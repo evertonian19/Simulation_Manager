@@ -6,6 +6,9 @@ import { Btn, Card, fmtDur, k } from '../components/ui'
 import { GoldGraph } from '../components/GoldGraph'
 import { DRAGON_KEY, MONSTER_ART } from '../components/monsters'
 import { matchRating } from '../engine/psyche'
+import { itemIcon, itemName } from '../engine/items'
+import { CONCEPT_NAME, STYLE_NAME } from '../engine/tactics'
+import { DDRAGON_VERSION } from '../data'
 import { KillMap } from '../components/KillMap'
 import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { useGame } from '../store/gameStore'
@@ -120,6 +123,23 @@ export function PostMatch() {
           </ul>
         </Card>
       )}
+      <Card title="최종 빌드 · 플레이 스타일">
+        {r.plans && <p className="mb-2 text-xs text-zinc-400">팀 컨셉 — <b className="text-sky-300">{TEAM_BY_ID[r.blueTeamId].short} {CONCEPT_NAME[r.plans.blue.concept]} ({Math.round(r.plans.blue.coherence * 100)}% 일치)</b> vs <b className="text-red-300">{TEAM_BY_ID[r.redTeamId].short} {CONCEPT_NAME[r.plans.red.concept]} ({Math.round(r.plans.red.coherence * 100)}% 일치)</b></p>}
+        <div className="grid gap-x-8 gap-y-1 md:grid-cols-2">
+          {(['blue', 'red'] as const).map((sd) => (
+            <div key={sd} className="space-y-1">
+              {r.parts.filter((p) => p.side === sd).map((p) => (
+                <div key={p.idx} className="flex items-center gap-2 text-xs">
+                  <ChampIcon id={p.champId} size={28} />
+                  <b className="w-16 shrink-0 truncate">{p.ign}</b>
+                  <span className="flex gap-0.5">{Array.from({ length: 6 }, (_, i) => p.items?.[i] ? <img key={i} src={itemIcon(p.items[i], DDRAGON_VERSION)} title={itemName(p.items[i])} alt="" width={24} height={24} loading="lazy" /> : <i key={i} className="inline-block h-6 w-6 bg-zinc-800" />)}</span>
+                  <em className="ml-auto text-zinc-400 not-italic">{r.styles?.[p.playerId] ? STYLE_NAME[r.styles[p.playerId]] : ''}{p.quirk ? ` · ${p.quirk}` : ''}</em>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Card>
       <Card title={`${TEAM_BY_ID[r.blueTeamId].name} (블루)`}><table className="w-full text-sm">{head}<tbody>{rows('blue')}</tbody></table></Card>
       <Card title={`${TEAM_BY_ID[r.redTeamId].name} (레드)`}><table className="w-full text-sm">{head}<tbody>{rows('red')}</tbody></table></Card>
       <Card title="킬 히트맵"><KillMap result={r} /></Card>
