@@ -49,7 +49,7 @@ export function Arena3D({ result, timeRef, topDown = false }: { result: MatchRes
 
     const rift = buildRift(result); scene.add(rift.group)
     const actors = buildActors(result); scene.add(actors.group)
-    const fx = buildFx(result), channels = buildChannels(result) // kept for disposal; effects are not shown (clean view)
+    const fx = buildFx(result), channels = buildChannels(result)
     const director = new Director()
 
     const fit = () => { const w = Math.max(200, el.clientWidth), h = Math.max(200, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }

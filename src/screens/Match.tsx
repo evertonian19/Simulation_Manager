@@ -9,7 +9,7 @@ import { ScoreboardLck } from '../components/ScoreboardLck'
 const Arena3D = lazy(() => import('../components/arena/Arena3D').then((m) => ({ default: m.Arena3D })))
 import { MatchIntro } from '../components/MatchIntro'
 import { LoadingScreen } from '../components/LoadingScreen'
-import { DRAGON_KEY } from '../components/monsters'
+import { DRAGON_KEY, FLAT_ART } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
 import { itemIcon, itemName } from '../engine/items'
 import { SPELLS, spellIcon, type SpellId } from '../engine/spells'
@@ -25,7 +25,23 @@ import { crowd, cueOf, intensity, playCue } from '../audio/matchAudio'
 
 const SPEEDS = [1, 2, 4, 8]
 type Side = 'blue' | 'red'
-interface Banner { key: number; text: string; side: Side; epic: boolean }
+interface Banner { key: number; text: string; side: Side; epic: boolean; icon?: string; title?: string }
+
+/** Broadcast title and icon for an objective event. */
+function bannerArt(e: GameEvent): { icon?: string; title?: string } {
+  switch (e.type) {
+    case 'dragon': return { icon: FLAT_ART[DRAGON_KEY[e.text.match(DRAKE_RE)?.[1] ?? ''] ?? 'fire'], title: e.text.includes('영혼') ? '드래곤 영혼' : '드래곤 처치' }
+    case 'elder': return { icon: FLAT_ART.elder, title: '장로 드래곤 처치' }
+    case 'baron': return { icon: FLAT_ART.baron, title: '내셔 남작 처치' }
+    case 'herald': return { icon: FLAT_ART.herald, title: '협곡의 전령 처치' }
+    case 'grubs': return { icon: FLAT_ART.grub, title: '공허 유충 처치' }
+    case 'tower': return { title: '포탑 파괴' }
+    case 'inhib': return { title: '억제기 파괴' }
+    case 'nexus': return { title: '넥서스 파괴' }
+    case 'steal': return { title: '오브젝트 스틸!' }
+    default: return {}
+  }
+}
 
 const DRAKE_RE = /(화염|대지|바다|바람|마법공학|화학공학)/
 const isBanner = (e: GameEvent) => e.big || e.type === 'baron' || e.type === 'elder'
@@ -94,7 +110,7 @@ export function MatchScreen() {
         if (isBanner(e) && e.type !== 'kill') pick = e
       }
       if (pick) {
-        setBanner({ key: evPtr.current, text: pick.text, side: pick.side, epic: ['baron', 'elder', 'nexus', 'inhib', 'steal'].includes(pick.type) || ['throw', 'smite', 'laststand', 'outplay', 'multikill'].includes(pick.rare ?? '') })
+        setBanner({ key: evPtr.current, text: pick.text, side: pick.side, ...bannerArt(pick), epic: ['baron', 'elder', 'nexus', 'inhib', 'steal'].includes(pick.type) || ['throw', 'smite', 'laststand', 'outplay', 'multikill'].includes(pick.rare ?? '') })
       }
       if (now - lastUi > 200) { lastUi = now; force((x) => x + 1) }
       raf = requestAnimationFrame(loop)
@@ -168,7 +184,12 @@ export function MatchScreen() {
             <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} topDown={wide} /></Suspense>
             <KillFeed r={r} t={t} speed={speed} />
           </div>
-          {banner && <div key={banner.key} className={`mh-banner ${banner.side} ${banner.epic ? 'epic' : ''}`}>{banner.text}</div>}
+          {banner && (
+            <div key={banner.key} className={`mh-banner ${banner.side} ${banner.epic ? 'epic' : ''} ${banner.icon || banner.title ? 'rich' : ''}`}>
+              {banner.icon && <img src={banner.icon} alt="" />}
+              <span>{banner.title && <small>{banner.title}</small>}<b>{banner.text}</b></span>
+            </div>
+          )}
         </div>
         <div className="mh-panel">{[5, 6, 7, 8, 9].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
       </div>

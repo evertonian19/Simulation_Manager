@@ -43,6 +43,13 @@
 .mh-banner.blue { box-shadow: 0 0 22px rgba(59, 156, 255, 0.55); }
 .mh-banner.red { box-shadow: 0 0 22px rgba(255, 77, 94, 0.55); }
 .mh-banner.epic { font-size: 18px; border-color: #ff9d3c; color: #ffe6bf; }
+.mh-banner.rich { display: flex; align-items: center; gap: 14px; padding: 8px 34px 8px 14px; text-align: left; border-width: 0 0 2px; border-bottom-color: var(--tc); }
+.mh-banner.rich.blue { --tc: #3b9cff; background: linear-gradient(90deg, rgba(20, 70, 140, 0.95), rgba(1, 10, 19, 0.92) 70%, transparent); }
+.mh-banner.rich.red { --tc: #ff4d5e; background: linear-gradient(90deg, rgba(150, 30, 45, 0.95), rgba(1, 10, 19, 0.92) 70%, transparent); }
+.mh-banner.rich img { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 0 8px var(--tc)); }
+.mh-banner.rich span { display: flex; flex-direction: column; gap: 2px; }
+.mh-banner.rich small { font-size: 11px; letter-spacing: 0.2em; color: var(--tc); text-transform: uppercase; }
+.mh-banner.rich b { font-size: 17px; color: #fff; }
 @keyframes mhBanner { 0% { opacity: 0; transform: translate(-50%, -14px) scale(0.92) } 10% { opacity: 1; transform: translate(-50%, 0) scale(1) } 85% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, -4px) } }
 @keyframes mhIn { from { opacity: 0; transform: translateX(14px) } to { opacity: 1; transform: none } }
 
