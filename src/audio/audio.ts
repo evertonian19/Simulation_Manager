@@ -175,6 +175,9 @@ class AudioManager {
     g.cancelScheduledValues(t); g.setTargetAtTime(0.45, t, 0.05); g.setTargetAtTime(1, t + seconds, 0.4)
   }
 
+  /** The shared context and master gain, for synthesised effects (null until the first user gesture). */
+  nodes(): { ctx: AudioContext; out: GainNode } | null { return this.ctx && this.master ? { ctx: this.ctx, out: this.master } : null }
+
   // ----- one-shots -----
   private shot(url: string, vol: number, duck = 0) {
     if (!this.ctx || !this.master) return

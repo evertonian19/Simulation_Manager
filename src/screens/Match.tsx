@@ -19,6 +19,8 @@ import '../styles/draft.css'
 import '../styles/match.css'
 import '../styles/bc-theme.css'
 import { useBcTheme } from '../theme/useBcTheme'
+import { audio } from '../audio/audio'
+import { crowd, cueOf, intensity, playCue } from '../audio/matchAudio'
 
 const SPEEDS = [1, 2, 4, 8]
 type Side = 'blue' | 'red'
@@ -69,6 +71,14 @@ export function MatchScreen() {
   const r = result!
   const end = r.duration
 
+  const fbRef = useRef(false)
+  const outcome0 = useRef<boolean | null>(null)
+  useEffect(() => {
+    audio.unlock()
+    const c = crowd(); let lastLv = 0
+    const id = setInterval(() => { if (playing && Date.now() - lastLv > 500) { lastLv = Date.now(); c.level(intensity(r, timeRef.current)) } }, 600)
+    return () => { clearInterval(id); c.stop() }
+  }, [playing, r])
   useEffect(() => {
     let last = performance.now(), raf = 0, lastUi = 0
     const loop = (now: number) => {
@@ -78,6 +88,7 @@ export function MatchScreen() {
       let pick: GameEvent | null = null
       while (evPtr.current < r.events.length && r.events[evPtr.current].t <= timeRef.current) {
         const e = r.events[evPtr.current++]
+        if (e.t > timeRef.current - 3 && speed <= 4) { const cue = cueOf(e, fbRef.current); if (cue) { playCue(cue); if (e.type === 'kill') fbRef.current = true } } else if (e.type === 'kill') fbRef.current = true // events skipped over stay silent
         if (isBanner(e) && e.type !== 'kill') pick = e
       }
       if (pick) {
@@ -96,6 +107,7 @@ export function MatchScreen() {
   }, [banner])
 
   const finishedNow = timeRef.current >= end
+  useEffect(() => { if (finishedNow && outcome0.current !== null) playCue(outcome0.current ? 'win' : 'lose') }, [finishedNow]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!finishedNow) return
     const id = setTimeout(() => go('post'), 2800)
@@ -116,6 +128,7 @@ export function MatchScreen() {
   }, [r, sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const finished = t >= end
   const series = season ? allSeries(season.cal).find((x) => x.id === live?.seriesId) : undefined
+  outcome0.current = userTeam ? (r.winner === 'blue' ? r.blueTeamId : r.redTeamId) === userTeam : null
   const outcome = userTeam ? outcomeOf(r, userTeam, (live?.games ?? []).map((g) => g.winner), series?.bestOf ?? 3) : null
 
   // broadcast-style versus bar: blue value | label with share bar | red value
