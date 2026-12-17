@@ -82,7 +82,8 @@ export function MatchScreen() {
   const evPtr = useRef(0)
   const [, force] = useState(0)
   const [playing, setPlaying] = useState(false) // starts when the opening is over
-  const [speed, setSpeed] = useState(1)
+  const [speed, setSpeedRaw] = useState(() => { try { const v = Number(localStorage.getItem('mhSpeed')); return SPEEDS.includes(v) ? v : 1 } catch { return 1 } })
+  const setSpeed = (v: number) => { setSpeedRaw(v); try { localStorage.setItem('mhSpeed', String(v)) } catch { /* private mode */ } }
   const [wide, setWide] = useState(() => { try { return localStorage.getItem('mhWide') === '1' } catch { return false } })
   const toggleWide = () => setWide((w) => { try { localStorage.setItem('mhWide', w ? '0' : '1') } catch { /* private mode */ } return !w })
   const [banner, setBanner] = useState<Banner | null>(null)
@@ -134,6 +135,13 @@ export function MatchScreen() {
 
   const endIntro = useCallback(() => { setIntro(false); setLoading(true) }, [])
   const endLoading = useCallback(() => { setLoading(false); setPlaying(true) }, [])
+  /** Jump to game second `to` (rewind or fast-forward): the event pointer follows and nothing in between is announced. */
+  const seek = (to: number) => {
+    const v = Math.max(0, Math.min(end, to)); timeRef.current = v
+    let i = 0; while (i < r.events.length && r.events[i].t <= v) i++
+    evPtr.current = i; setBanner(null); force((x) => x + 1)
+  }
+  const marks = useMemo(() => r.events.filter((e) => e.big || ['dragon', 'baron', 'elder', 'herald', 'nexus', 'inhib'].includes(e.type)).map((e) => ({ t: e.t, side: e.side, kind: e.type })), [r])
   const skip = () => { timeRef.current = end; evPtr.current = r.events.length; setBanner(null) }
 
   const t = timeRef.current
@@ -175,6 +183,16 @@ export function MatchScreen() {
         <Btn kind="ghost" onClick={skip}>⏭ 스킵</Btn>
         <Btn kind={wide ? 'primary' : 'ghost'} onClick={toggleWide}>{wide ? '↙ 기본 화면' : '⛶ 큰화면'}</Btn>
         <div className="ml-auto"><Btn disabled={!finished} onClick={() => go('post')}>{finished ? '경기 결과 보기' : '경기 진행 중...'}</Btn></div>
+      </div>
+
+      <div className="mh-seek">
+        <button onClick={() => seek(timeRef.current - 30)} title="30초 뒤로">⏪ 30</button>
+        <div className="mh-track">
+          <input type="range" min={0} max={Math.floor(end)} value={Math.floor(t)} onChange={(e) => seek(Number(e.target.value))} aria-label="경기 시간" />
+          {marks.map((m, i) => <i key={i} className={`${m.side} ${m.kind}`} style={{ left: `${(m.t / end) * 100}%` }} title={fmtDur(m.t)} />)}
+        </div>
+        <button onClick={() => seek(timeRef.current + 30)} title="30초 앞으로">30 ⏩</button>
+        <span className="mh-seek-t">{fmtDur(t)} / {fmtDur(end)}</span>
       </div>
 
       <div className={`mh-main ${wide ? 'wide' : ''}`}>

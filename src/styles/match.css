@@ -72,3 +72,14 @@
   .mh-bottom { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .mh-banner { animation-duration: 0.01s } }
+
+/* seek bar with event markers */
+.mh-seek { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 0 4px; }
+.mh-seek button { background: rgba(1, 10, 19, 0.7); border: 1px solid var(--gold, #c8aa6e); color: var(--gold-hi, #f0e6d2); padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.mh-seek button:hover { background: rgba(200, 170, 110, 0.18); }
+.mh-track { position: relative; flex: 1; height: 22px; }
+.mh-track input { position: absolute; inset: 0; width: 100%; margin: 0; accent-color: var(--gold, #c8aa6e); background: transparent; }
+.mh-track i { position: absolute; top: 2px; width: 3px; height: 8px; pointer-events: none; transform: translateX(-1px); background: #aaa; }
+.mh-track i.blue { background: #3b9cff; } .mh-track i.red { background: #ff4d5e; }
+.mh-track i.baron, .mh-track i.elder, .mh-track i.nexus { height: 12px; top: 0; width: 4px; }
+.mh-seek-t { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--bc-sub, #a09b8c); min-width: 96px; text-align: right; }
