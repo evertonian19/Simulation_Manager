@@ -1,0 +1,25 @@
+.ld{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:1fr 220px 1fr;gap:16px;align-items:center;padding:4vh 3vw;background:radial-gradient(ellipse at 50% 30%,#14213d 0%,#070a12 70%);color:#f2f4ff;animation:ld-in .5s ease-out}
+@keyframes ld-in{from{opacity:0}to{opacity:1}}
+.ld-side{display:flex;gap:8px;justify-content:center}
+.ld-card{position:relative;flex:1;max-width:190px;height:min(62vh,520px);overflow:hidden;border:2px solid var(--c,#34415f);background:#0b1020;transform:translateY(calc((1 - var(--p)) * 28px));opacity:calc(.25 + var(--p) * .75);transition:transform .15s,opacity .15s}
+.ld-side.blue .ld-card{--c:#2f7dff;border-color:#2f7dff}
+.ld-side.red .ld-card{--c:#ff4a5a;border-color:#ff4a5a}
+.ld-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;filter:saturate(calc(.3 + var(--p) * .8)) brightness(calc(.5 + var(--p) * .5))}
+.ld-card::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#050810ee 0%,transparent 45%)}
+.ld-role{position:absolute;top:8px;left:8px;z-index:2;width:30px;height:30px;padding:5px;border-radius:50%;background:#050810cc;border:1px solid var(--c)}
+.ld-role svg{width:100%;height:100%}
+.ld-spells{position:absolute;top:8px;right:8px;z-index:2;display:flex;flex-direction:column;gap:3px}
+.ld-spells img{width:26px;height:26px;border:1px solid #000a}
+.ld-name{position:absolute;left:0;right:0;bottom:16px;z-index:2;text-align:center;display:flex;flex-direction:column;gap:2px}
+.ld-name b{font-size:19px;letter-spacing:.04em}
+.ld-name small{font-size:12px;color:#b9c4e8}
+.ld-bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#0008;z-index:2}
+.ld-bar u{display:block;height:100%;width:calc(var(--p) * 100%);background:var(--c)}
+.ld-mid{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.ld-vs{font-size:40px;font-weight:800;letter-spacing:.08em;display:flex;flex-direction:column;line-height:1}
+.ld-vs small{font-size:13px;font-weight:600;color:#9fb0e0;letter-spacing:.1em}
+.ld-teams{display:flex;gap:40px;font-size:18px}
+.ld-progress{width:100%;height:6px;background:#1a2440;border-radius:3px;overflow:hidden;margin-top:14px}
+.ld-progress i{display:block;height:100%;background:linear-gradient(90deg,#2f7dff,#c9a35b)}
+.ld-hint{color:#6f7fa8;font-size:11px}
+@media (max-width:1100px){.ld{grid-template-columns:1fr;overflow:auto}.ld-card{height:240px}}

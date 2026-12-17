@@ -8,6 +8,7 @@ import { ResultBanner, outcomeOf } from '../components/ResultBanner'
 import { ScoreboardLck } from '../components/ScoreboardLck'
 const Arena3D = lazy(() => import('../components/arena/Arena3D').then((m) => ({ default: m.Arena3D })))
 import { MatchIntro } from '../components/MatchIntro'
+import { LoadingScreen } from '../components/LoadingScreen'
 import { DRAGON_KEY } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
 import { itemIcon, itemName } from '../engine/items'
@@ -60,6 +61,7 @@ export function MatchScreen() {
   const { result, go, year, season, live, userTeam } = useGame()
   const bc = useBcTheme()
   const [intro, setIntro] = useState(true)
+  const [loading, setLoading] = useState(false) // the champion-card loading screen between the opening and the game
   const timeRef = useRef(0)
   const evPtr = useRef(0)
   const [, force] = useState(0)
@@ -114,7 +116,8 @@ export function MatchScreen() {
     return () => clearTimeout(id)
   }, [finishedNow, go])
 
-  const endIntro = useCallback(() => { setIntro(false); setPlaying(true) }, [])
+  const endIntro = useCallback(() => { setIntro(false); setLoading(true) }, [])
+  const endLoading = useCallback(() => { setLoading(false); setPlaying(true) }, [])
   const skip = () => { timeRef.current = end; evPtr.current = r.events.length; setBanner(null) }
 
   const t = timeRef.current
@@ -146,6 +149,7 @@ export function MatchScreen() {
   return (
     <div className={`lol mh-wrap ${wide ? 'wide' : ''}`} data-bc={bc.theme}>
       {intro && <MatchIntro blue={r.blueTeamId} red={r.redTeamId} year={SEASON + year} stage={season ? activeEvent(season.cal).name : 'LCK'} wordmark={bc.wordmark} game={(live?.games.length ?? 0) + 1} onDone={endIntro} />}
+      {loading && <LoadingScreen r={r} game={(live?.games.length ?? 0) + 1} onDone={endLoading} />}
       <ScoreboardLck r={r} f={f} t={t} drakes={drakes} label={bc.label} game={(live?.games.length ?? 0) + 1} />
 
       {finished && outcome && <ResultBanner o={outcome} overlay onClick={() => go('post')} />}
