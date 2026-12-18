@@ -44,11 +44,29 @@ function Strip({ p, side, i, style, onStyle }: { p: PartResult; side: Side; i: n
 }
 
 /** Broadcast-style line-up after the draft: five splash strips per side, spells, bans, and a rotating champion in the middle. */
+/** Team badge, name and series wins. Top level on purpose: a component defined inside the screen is a new type every render and remounts each second of the countdown. */
+const Team = ({ id, side, wins }: { id: string; side: Side; wins: number }) => (
+  <div className={`lu-team ${side}`} style={{ ['--tc' as string]: TEAM_BY_ID[id].color }}>
+    <TeamBadge id={id} size={44} />
+    <b>{TEAM_BY_ID[id].short}</b>
+    <span className="lu-wins">{wins}</span>
+  </div>
+)
+const Bans = ({ side, bans }: { side: Side; bans: string[] }) => (
+  <div className={`lu-bans ${side}`}>
+    {bans.map((id, i) => <span key={i}>{id ? <img src={CHAMP_BY_ID[id].icon} alt={CHAMP_BY_ID[id].name} title={CHAMP_BY_ID[id].name} /> : null}</span>)}
+  </div>
+)
+
+/** Fetches the 3D match view's code while the line-up countdown runs, so the match opens without a network wait. */
+const prefetchArena = () => { void import('../components/arena/Arena3D') }
+
 export function Lineup({ blueId, redId, d, preview, wins, patchId, onStart }: {
   blueId: string; redId: string; d: DraftState; preview: MatchResult; wins: [number, number]; patchId: string; onStart: () => void
 }) {
   const { userTeam, preTalk: applyPre, live, setTactics } = useGame()
   const [left, setLeft] = useState(SECONDS)
+  useEffect(() => { const id = setTimeout(prefetchArena, 800); return () => clearTimeout(id) }, [])
   const [paused, setPaused] = useState(false)
   const mySide: Side | null = userTeam === blueId ? 'blue' : userTeam === redId ? 'red' : null
   const [styles, setStyles] = useState<Record<string, Style>>(() => ({ ...preview.styles }))
@@ -81,18 +99,6 @@ export function Lineup({ blueId, redId, d, preview, wins, patchId, onStart }: {
     applyPre(o); setTalk({ kind, o }); audio.sfx('click')
     setScene(true); if (!paused) { pausedByTalk.current = true; setPaused(true) } // the countdown waits while the coach talks
   }
-  const Team = ({ id, side }: { id: string; side: Side }) => (
-    <div className={`lu-team ${side}`} style={{ ['--tc' as string]: TEAM_BY_ID[id].color }}>
-      <TeamBadge id={id} size={44} />
-      <b>{TEAM_BY_ID[id].short}</b>
-      <span className="lu-wins">{wins[side === 'blue' ? 0 : 1]}</span>
-    </div>
-  )
-  const Bans = ({ side }: { side: Side }) => (
-    <div className={`lu-bans ${side}`}>
-      {d.bans[side].map((id, i) => <span key={i}>{id ? <img src={CHAMP_BY_ID[id].icon} alt={CHAMP_BY_ID[id].name} title={CHAMP_BY_ID[id].name} /> : null}</span>)}
-    </div>
-  )
   const featured = rotation[cur]
   const edit = (next: Record<string, Style>, c: Concept | null) => {
     setPaused(true); setStyles(next); setConcept(c)
@@ -114,9 +120,9 @@ export function Lineup({ blueId, redId, d, preview, wins, patchId, onStart }: {
         </div>
       )}
       <div className="lu-top">
-        <Team id={blueId} side="blue" />
+        <Team id={blueId} side="blue" wins={wins[0]} />
         <div className="lu-clock"><b>{paused ? '정지' : `:${String(Math.max(0, left)).padStart(2, '0')}`}</b><small>PATCH {patchId}</small></div>
-        <Team id={redId} side="red" />
+        <Team id={redId} side="red" wins={wins[1]} />
       </div>
 
       <div className="lu-body">
@@ -155,7 +161,7 @@ export function Lineup({ blueId, redId, d, preview, wins, patchId, onStart }: {
         <div className="lu-col">{parts.red.map((p, i) => <Strip key={p.idx} p={p} side="red" i={i} style={styles[p.playerId]} onStyle={mySide === 'red' ? (st) => edit({ ...styles, [p.playerId]: st }, concept) : undefined} />)}</div>
       </div>
 
-      <div className="lu-foot"><Bans side="blue" /><Bans side="red" /></div>
+      <div className="lu-foot"><Bans side="blue" bans={d.bans.blue} /><Bans side="red" bans={d.bans.red} /></div>
     </div>
   )
 }
