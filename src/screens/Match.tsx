@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DDRAGON_VERSION, SEASON } from '../data'
 import { CondMeter } from '../components/Condition'
 import { ChampIcon } from '../components/Portraits'
@@ -54,7 +54,10 @@ function ItemSlot({ id }: { id?: number }) {
     : <span className="mh-item empty" />
 }
 
-function PlayerRow({ r, f, i, t }: { r: MatchResult; f: MatchResult['frames'][number]; i: number; t: number }) {
+/** Re-rendered when its frame changes or once per game second (respawn counter), not on every UI tick. */
+const PlayerRow = memo(PlayerRowInner, (a, b) => a.r === b.r && a.f === b.f && a.i === b.i && Math.floor(a.t) === Math.floor(b.t))
+
+function PlayerRowInner({ r, f, i, t }: { r: MatchResult; f: MatchResult['frames'][number]; i: number; t: number }) {
   const p = r.parts[i]
   const dead = t >= f.deadFrom[i] && t < f.respawnAt[i]
   const items = f.items[i]
@@ -106,7 +109,7 @@ export function MatchScreen() {
     return () => { clearInterval(id); c.stop() }
   }, [playing, r])
   useEffect(() => {
-    let last = performance.now(), raf = 0, lastUi = 0
+    let last = performance.now(), raf = 0, lastUi = 0, lastDrawn = -1
     const loop = (now: number) => {
       const dt = Math.max(0, (now - last) / 1000); last = now // rAF timestamps can precede performance.now() taken when the effect started: a negative step pushed the clock below 0 and crashed the render
       if (playing && timeRef.current < end) timeRef.current = Math.max(0, Math.min(end, timeRef.current + dt * 10 * speed)) // 1x: 1 game minute = 6 real seconds
@@ -120,7 +123,7 @@ export function MatchScreen() {
       if (pick) {
         setBanner({ key: evPtr.current, text: pick.text, side: pick.side, ...bannerArt(pick), epic: ['baron', 'elder', 'nexus', 'inhib', 'steal'].includes(pick.type) || ['throw', 'smite', 'laststand', 'outplay', 'multikill'].includes(pick.rare ?? '') })
       }
-      if (now - lastUi > 200) { lastUi = now; force((x) => x + 1) }
+      if (now - lastUi > 200 && timeRef.current !== lastDrawn) { lastUi = now; lastDrawn = timeRef.current; force((x) => x + 1) } // a paused or finished game has nothing new to draw
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)

@@ -1,7 +1,12 @@
+import { memo } from 'react'
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { MatchResult } from '../engine/matchSim'
 
-export function GoldGraph({ result, upTo, height = 150 }: { result: MatchResult; upTo: number; height?: number }) {
+/** Redrawn every 30 game seconds (the data is one point per 30 s) and once more when the game ends, not on every clock tick. */
+const bucket = (r: MatchResult, t: number) => (t >= r.duration - 0.001 ? -1 : Math.floor(t / 30))
+export const GoldGraph = memo(GoldGraphInner, (a, b) => a.result === b.result && a.height === b.height && bucket(a.result, a.upTo) === bucket(b.result, b.upTo))
+
+function GoldGraphInner({ result, upTo, height = 150 }: { result: MatchResult; upTo: number; height?: number }) {
   const data = result.frames.filter((f) => f.t <= upTo + 0.001).filter((_, i) => i % 3 === 0).map((f) => ({
     min: +(f.t / 60).toFixed(1), diff: f.teamGold[0] - f.teamGold[1],
   }))
