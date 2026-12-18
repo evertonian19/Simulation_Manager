@@ -10,7 +10,6 @@ const DETAIL_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitp
 const PATCH_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_midlane_ground_a.png' // a real painted top-down ground piece: grass, dirt paths and flagstones
 const SPLAT_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/terrainpaint/maps/mapgeometry/sr/base_srx_array_1_of_1.png' // whole-map paint mask: white = paved, magenta = open ground, black = jungle
 const PATCH_RECTS = [[140, 1050, 800], [900, 640, 300], [20, 880, 330]] as const // x, y, size in that piece: open ground mix, flagstones, grass
-const PATCH_RECT = PATCH_RECTS[0] // x, y, size of the open-ground part of that piece
 const TINT_URL = 'https://raw.communitydragon.org/latest/game/assets/maps/info/map11/grasstint_srx.png'
 const N = WALK_N
 const blockedAt = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : WALK_ROWS[y].charCodeAt(x) !== 49 ? 1 : 0)
@@ -34,6 +33,9 @@ function blurred(rad: number): Float32Array {
 const PITS: [number, number, number][] = [...CAMPS.map((c) => [c.pos[0], c.pos[1], 0.034] as [number, number, number]), [OBJ_POS.dragon[0], OBJ_POS.dragon[1], 0.06], [OBJ_POS.baron[0], OBJ_POS.baron[1], 0.06]]
 export const hash2 = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }
 
+/** Pre-computed grain (hash2 over 256×256, tiled): a Math.sin per pixel over 4 million pixels was the bulk of the texture build. */
+const GRAIN = (() => { const a = new Float32Array(65536); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) a[y << 8 | x] = hash2(x, y); return a })()
+
 /** Ground texture: the real minimap (once it has loaded) over the vector map that is shown meanwhile or if the image cannot be had. */
 export function groundTexture(onReady?: () => void): THREE.CanvasTexture {
   const cv = document.createElement('canvas'); cv.width = cv.height = 2048
@@ -52,7 +54,7 @@ export function groundTexture(onReady?: () => void): THREE.CanvasTexture {
     ctx.drawImage(img, 0, 0, S, S)
     const d = ctx.getImageData(0, 0, S, S), p = d.data
     for (let i = 0, k = 0; i < p.length; i += 4, k++) {
-      const g = (hash2(k % S, (k / S) | 0) - 0.5) * 12, lum = (p[i] + p[i + 1] + p[i + 2]) / 3, wall = Math.max(0, 1 - lum / 40)
+      const g = (GRAIN[((k >> 11) & 255) << 8 | (k & 255)] - 0.5) * 12, lum = (p[i] + p[i + 1] + p[i + 2]) / 3, wall = Math.max(0, 1 - lum / 40)
       const water = p[i + 2] > p[i] + 40 && p[i + 2] > 100 ? 1 : 0
       let r = p[i], gg = p[i + 1], b = p[i + 2]
       if (tp && !water) { // the real colours replace the schematic's flat paint; walls become dark mossy versions of them
