@@ -26,6 +26,10 @@ export function Arena3D({ result, timeRef, topDown = false, effects = true }: { 
   const jump = useRef<{ x: number; z: number } | null>(null)
   const setMode = (a: boolean) => { autoRef.current = a; setAuto(a) }
 
+  // the wide-view and effects switches are applied live: rebuilding the whole scene for a toggle re-fetched textures and stalled the page
+  const topDownRef = useRef(topDown), effectsRef = useRef(effects), applyView = useRef<() => void>(() => {})
+  useEffect(() => { topDownRef.current = topDown; effectsRef.current = effects; applyView.current() }, [topDown, effects])
+
   useEffect(() => {
     if (!ok) return
     const el = host.current!
@@ -43,14 +47,15 @@ export function Arena3D({ result, timeRef, topDown = false, effects = true }: { 
     const controls = new MapControls(camera, renderer.domElement)
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.45; controls.minDistance = 12; controls.maxDistance = 170
     const tgt = new THREE.Vector3(W / 2, 0, W * 0.52); let dist = DIST_WIDE
-    const place = () => { camera.position.copy(tgt).addScaledVector(topDown ? TILT_TOP : TILT, dist); camera.lookAt(tgt); controls.target.copy(tgt) }
+    const place = () => { camera.position.copy(tgt).addScaledVector(topDownRef.current ? TILT_TOP : TILT, dist); camera.lookAt(tgt); controls.target.copy(tgt) }
     place(); controls.update()
     controls.addEventListener('start', () => { if (autoRef.current) setMode(false) })
 
     const rift = buildRift(result); scene.add(rift.group)
     const actors = buildActors(result); scene.add(actors.group)
     const fx = buildFx(result), channels = buildChannels(result)
-    if (effects) scene.add(fx.group, channels.group)
+    scene.add(fx.group, channels.group)
+    applyView.current = () => { fx.group.visible = channels.group.visible = effectsRef.current; place(); camMoved = true }
     const director = new Director()
 
     const fit = () => { const w = Math.max(200, el.clientWidth), h = Math.max(200, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
@@ -71,7 +76,8 @@ export function Arena3D({ result, timeRef, topDown = false, effects = true }: { 
       if (++shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true // shadows refresh every third frame
       rift.update(f, t, camera.position)
       actors.update(t, dt, camera.position)
-      if (effects) {
+      fx.group.visible = channels.group.visible = effectsRef.current
+      if (effectsRef.current) {
         channels.update(t, actors.pos)
         for (const d of actors.deaths) fx.minionDeath(d.x, d.z, d.side)
         fx.update(t, dt, actors.pos, result.parts.map((_, i) => !(t >= f.deadFrom[i] && t < f.respawnAt[i])))
@@ -104,7 +110,7 @@ export function Arena3D({ result, timeRef, topDown = false, effects = true }: { 
     }
     raf = requestAnimationFrame(loop)
     return () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); rift.dispose(); actors.dispose(); fx.dispose(); channels.dispose(); renderer.dispose(); renderer.domElement.remove() }
-  }, [ok, result, timeRef, topDown, effects])
+  }, [ok, result, timeRef])
 
   if (!ok) return <BattleMap result={result} timeRef={timeRef} />
   return (
