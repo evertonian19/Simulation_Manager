@@ -1,25 +1,27 @@
-import { DraftScreen } from './screens/Draft'
-import { Academy } from './screens/Academy'
 import { Dashboard } from './screens/Dashboard'
-import { MatchScreen } from './screens/Match'
-import { MetaReport } from './screens/MetaReport'
-import { PostMatch } from './screens/PostMatch'
 import { Fixtures } from './screens/Fixtures'
 import { Inbox } from './screens/Inbox'
-import { LockerRoom } from './screens/LockerRoom'
-import { SeriesEndScreen } from './screens/SeriesEnd'
-import { SideChoiceScreen } from './screens/SideChoice'
-import { Opposition } from './screens/Opposition'
-import { Scouting } from './screens/Scouting'
 import { Squad } from './screens/Squad'
-import { StandingsScreen } from './screens/Standings'
-import { CalendarScreen } from './screens/Calendar'
 import { TeamSelect } from './screens/TeamSelect'
 import { useGame } from './store/gameStore'
-import { Component, useEffect, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { audio, planningLayers } from './audio/audio'
 import { AudioToggle } from './components/AudioToggle'
 import { SHELL_SCREENS } from './store/gameStore'
+
+// the match-day screens and the rarely opened management screens load on demand, so the first paint doesn't parse them (and the draft data) up front
+const DraftScreen = lazy(() => import('./screens/Draft').then((m) => ({ default: m.DraftScreen })))
+const MatchScreen = lazy(() => import('./screens/Match').then((m) => ({ default: m.MatchScreen })))
+const PostMatch = lazy(() => import('./screens/PostMatch').then((m) => ({ default: m.PostMatch })))
+const LockerRoom = lazy(() => import('./screens/LockerRoom').then((m) => ({ default: m.LockerRoom })))
+const SeriesEndScreen = lazy(() => import('./screens/SeriesEnd').then((m) => ({ default: m.SeriesEndScreen })))
+const SideChoiceScreen = lazy(() => import('./screens/SideChoice').then((m) => ({ default: m.SideChoiceScreen })))
+const MetaReport = lazy(() => import('./screens/MetaReport').then((m) => ({ default: m.MetaReport })))
+const Scouting = lazy(() => import('./screens/Scouting').then((m) => ({ default: m.Scouting })))
+const Opposition = lazy(() => import('./screens/Opposition').then((m) => ({ default: m.Opposition })))
+const StandingsScreen = lazy(() => import('./screens/Standings').then((m) => ({ default: m.StandingsScreen })))
+const CalendarScreen = lazy(() => import('./screens/Calendar').then((m) => ({ default: m.CalendarScreen })))
+const Academy = lazy(() => import('./screens/Academy').then((m) => ({ default: m.Academy })))
 
 /** A render error used to unmount the whole tree and leave a black page; this shows the message and a way back instead. */
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -55,7 +57,7 @@ export default function App() {
     else if (screen !== 'draft') audio.stopMusic()
   }, [screen])
   // the shell has its own audio control in the sidebar
-  return <ErrorBoundary><Screens screen={screen} season={season} live={live ?? wrap} result={result} />{!SHELL_SCREENS.includes(screen) && <AudioToggle />}</ErrorBoundary>
+  return <ErrorBoundary><Suspense fallback={<div style={{ minHeight: '100vh', background: '#05070d' }} />}><Screens screen={screen} season={season} live={live ?? wrap} result={result} /></Suspense>{!SHELL_SCREENS.includes(screen) && <AudioToggle />}</ErrorBoundary>
 }
 
 function Screens({ screen, season, live, result }: { screen: string; season: unknown; live: unknown; result: unknown }) {
