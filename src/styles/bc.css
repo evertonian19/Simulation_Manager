@@ -59,7 +59,7 @@
 @keyframes bcFade { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { .bc-tile.active, .bc-tile.active::before { animation: none !important; } }
 /* the locked pick: its plate widens sideways only (height never changes, the others squeeze) for two seconds, with the stats on the side facing the screen centre */
-.bc-tiles { transition: grid-template-columns 0.45s cubic-bezier(0.22, 0.9, 0.3, 1); }
+.bc-tiles { transition: none; } /* a column-width transition re-lays out the tile art every frame */
 .bc-tile { box-shadow: inset -1px 0 0 rgba(95, 184, 255, 0.45); }
 .bc-tile.red { box-shadow: inset 1px 0 0 rgba(255, 107, 115, 0.4); }
 /* the room that opens beside the portrait: a dark team-coloured panel the portrait fades into */
