@@ -31,7 +31,9 @@
 .bc-series img { flex: 0 1 clamp(26px, 2.3vw, 40px); min-width: 0; aspect-ratio: 1; object-fit: cover; border-radius: 2px; }
 .bc-series em { align-self: center; color: #7f7a6d; font-style: normal; }
 .bc-timer { height: 3px; background: rgba(255, 255, 255, 0.12); }
-.bc-timer i { display: block; height: 100%; background: #f0e6d2; transition: width 0.2s linear; box-shadow: 0 0 8px rgba(240, 230, 210, 0.7); }
+.bc-timer i { display: block; height: 100%; background: #f0e6d2; box-shadow: 0 0 8px rgba(240, 230, 210, 0.7); transform-origin: left; width: 100%; }
+.bc-timer i.run { animation: bcDrain linear forwards; }
+@keyframes bcDrain { from { transform: scaleX(1) } to { transform: scaleX(0) } }
 .bc-timer.low i { background: #ff5c5c; box-shadow: 0 0 8px rgba(255, 92, 92, 0.8); }
 .bc-bar { align-items: stretch; background: #05060a; }
 .bc-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); aspect-ratio: 335 / 125; max-height: 36vh; width: 100%; }

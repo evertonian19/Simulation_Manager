@@ -1,5 +1,5 @@
 import { allSeries } from '../engine/calendar'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { audio, banLayers, pickLayers } from '../audio/audio'
 import { laneEdge, synergy } from '../ai/draftBrain'
 import { fillMissingPicks } from '../ai/draftAI'
@@ -95,6 +95,19 @@ function BanReveal({ fx }: { fx: Fx }) {
   )
 }
 
+/** One champion in the grid. Memoised: hovering or the draft clock must not re-render all ~170 tiles. */
+const ChampTile = memo(function ChampTile({ id, name, off, disabled, mm, sel, locked, tier, canHear, onHover, onPick }: { id: string; name: string; off: boolean; disabled: boolean; mm: number; sel: boolean; locked: boolean; tier: ReturnType<typeof tierOf>; canHear: boolean; onHover: (id: string | null, hear: boolean) => void; onPick: (id: string) => void }) {
+  return (
+    <button disabled={disabled} onMouseEnter={() => onHover(id, !off && canHear)} onMouseLeave={() => onHover(null, false)} title={mm ? `${name} · 내 선수 최고 숙련도 ${mm}` : name} onClick={() => onPick(id)} className={`champ-tile ${sel ? 'sel' : ''} ${off ? 'taken' : ''}`}>
+      <ChampIcon id={id} size={52} />
+      <span className="absolute right-1 top-1"><TierBadge tier={tier} /></span>
+      {mm > 0 && <span className={`mastery ${mm >= 85 ? 'hi' : mm >= 70 ? 'mid' : 'lo'}`} />}
+      {locked && <span className="lock">🔒</span>}
+      <span className="block w-full truncate text-center text-[10px] text-[#a09b8c]">{name}</span>
+    </button>
+  )
+})
+
 /** Five broadcast tiles of one side: slot tag top-left, player name bottom-left, role bottom-right; an empty slot shows only those. */
 function PickTiles({ side, d, show, active, preview, roster, canSwap, hideOff, swapFrom, swapped, onSwap }: {
   side: Side; d: DraftState; show: { side: Side; slot: number; key: number } | null; active: boolean; preview: string | null; roster: ReturnType<typeof rosterOf>
@@ -153,6 +166,10 @@ export function DraftScreen() {
   const bc = useBcTheme()
   const [sel, setSel] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
+  const hoverT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // the backdrop art follows the pointer only after it rests on a tile for a moment, so sweeping across the grid doesn't reload 1280px art for every tile
+  const onTileHover = useCallback((id: string | null, hear: boolean) => { if (hear) audio.sfx('hover'); clearTimeout(hoverT.current); hoverT.current = setTimeout(() => setHover(id), id ? 160 : 0) }, [])
+  const onTilePick = useCallback((id: string) => { audio.sfx('click'); setSel(id) }, [])
   const [lastPick, setLastPick] = useState<string | null>(null)
   const [tab, setTab] = useState<Pos | 'ALL'>('ALL')
   const [q, setQ] = useState('')
@@ -245,7 +262,7 @@ export function DraftScreen() {
     if (myTurn) audio.sfx(step!.kind === 'ban' ? 'yourBan' : 'yourPick')
     const id = setInterval(() => {
       const rem = Math.max(0, (deadline.current - Date.now()) / 1000)
-      setLeft(rem)
+      setLeft((p) => (Math.ceil(p) === Math.ceil(rem) ? p : rem)) // the digits change once a second; the bar runs as a CSS animation
       const whole = Math.ceil(rem)
       if (myTurn && whole <= 5 && whole > 0 && whole !== lastTick.current) { lastTick.current = whole; audio.sfx('tick') }
       if (rem <= 0 && myTurn) { clearInterval(id); setDraft(skipAction(d)) }
@@ -305,7 +322,7 @@ export function DraftScreen() {
     let arranged = false, lastWhole = -1
     const id = setInterval(() => {
       const rem = Math.max(0, (finalEnd.current - Date.now()) / 1000)
-      setFinalLeft(rem)
+      setFinalLeft((p) => (Math.ceil(p) === Math.ceil(rem) ? p : rem))
       if (!arranged && rem <= FINAL_SECS - 4) {
         arranged = true
         const cur = useGame.getState().live!.draft
@@ -384,7 +401,6 @@ export function DraftScreen() {
   const confirmLabel = !myTurn ? '상대 차례'
     : banPhase ? (sel ? '챔피언 금지' : '금지할 챔피언을 선택')
     : (sel ? '선택 확정' : '챔피언을 선택')
-  const frac = Math.max(0, Math.min(1, finalizing ? finalLeft / FINAL_SECS : left / DURATION))
 
   if (ready && preview) {
     const wins = (t: string) => live!.games.filter((g) => g.winner === t).length
@@ -412,19 +428,10 @@ export function DraftScreen() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="챔피언 검색" className="cs-search ml-auto" />
         </div>
         <div className="cs-grid grid max-h-[36vh] grid-cols-[repeat(auto-fill,minmax(62px,1fr))] gap-2 overflow-y-auto p-1">
-          {list.map((c) => {
-            const off = taken.has(c.id)
-            const mm = banPhase ? 0 : mine.reduce((m, p) => Math.max(m, p.pool[c.id] ?? 0), 0)
-            return (
-              <button key={c.id} disabled={off || !myTurn} onMouseEnter={() => { if (!off && myTurn) audio.sfx('hover'); setHover(c.id) }} onMouseLeave={() => setHover(null)} title={mm ? `${c.name} · 내 선수 최고 숙련도 ${mm}` : c.name} onClick={() => { audio.sfx('click'); setSel(c.id) }} className={`champ-tile ${sel === c.id ? 'sel' : ''} ${off ? 'taken' : ''}`}>
-                <ChampIcon id={c.id} size={52} />
-                <span className="absolute right-1 top-1"><TierBadge tier={tierOf(patch, c.id)} /></span>
-                {mm > 0 && <span className={`mastery ${mm >= 85 ? 'hi' : mm >= 70 ? 'mid' : 'lo'}`} />}
-                {d.locked.includes(c.id) && <span className="lock">🔒</span>}
-                <span className="block w-full truncate text-center text-[10px] text-[#a09b8c]">{c.name}</span>
-              </button>
-            )
-          })}
+          {list.map((c) => (
+            <ChampTile key={c.id} id={c.id} name={c.name} off={taken.has(c.id)} disabled={taken.has(c.id) || !myTurn} mm={banPhase ? 0 : mine.reduce((m, p) => Math.max(m, p.pool[c.id] ?? 0), 0)}
+              sel={sel === c.id} locked={d.locked.includes(c.id)} tier={tierOf(patch, c.id)} canHear={myTurn} onHover={onTileHover} onPick={onTilePick} />
+          ))}
         </div>
         <div className="bc-pickfoot">
           <div className="min-w-0 text-sm">
@@ -457,7 +464,7 @@ export function DraftScreen() {
             <BanRow side="red" d={d} fx={fx} active={!!step && step.side === 'red' && banPhase} />
           </div>
         </div>
-        <div className={`bc-timer ${(finalizing ? finalLeft : left) <= 5 && (finalizing || !done) ? 'low' : ''}`}><i style={{ width: `${((done && !finalizing) ? 0 : frac) * 100}%` }} /></div>
+        <div className={`bc-timer ${(finalizing ? finalLeft : left) <= 5 && (finalizing || !done) ? 'low' : ''}`}><i key={finalizing ? 'final' : d.step} className={(done && !finalizing) ? '' : 'run'} style={{ animationDuration: `${finalizing ? FINAL_SECS : DURATION}s`, width: (done && !finalizing) ? 0 : undefined }} /></div>
         <div className="bc-bar">
           <PickTiles side="blue" d={d} show={show} active={!!step && step.side === 'blue' && !banPhase} preview={userSide === 'blue' && myTurn && !banPhase ? sel : null} roster={rosters.blue} canSwap={userSide === 'blue' && finalizing} hideOff={userSide !== 'blue' && !full} swapFrom={userSide === 'blue' ? swapFrom : null} swapped={userSide === 'blue' ? swapped : aiSwapped} onSwap={onSwap} />
           <div className="bc-center">
