@@ -59,9 +59,14 @@ export function Arena3D({ result, timeRef, topDown = false, effects = true }: { 
     // spring state for the automatic camera: a little overshoot on zoom changes gives the cuts some punch
     const vel = { x: 0, z: 0, d: 0 }
     const lastT = result.frames[result.frames.length - 1].t
-    let raf = 0, prevNow = performance.now(), prevT = timeRef.current, shot = ''
+    let raf = 0, prevNow = performance.now(), prevT = timeRef.current, shot = '', camMoved = true, lastDraw = 0
+    const camKey = new THREE.Vector3(), camPrev = new THREE.Vector3()
     const loop = () => {
-      const now = performance.now(), dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now
+      const now = performance.now()
+      // a paused or finished game with a settled camera has nothing new to draw: redraw twice a second (models and textures still arrive) instead of every frame
+      if (Math.min(timeRef.current, lastT) === prevT && !camMoved && now - lastDraw < 500) { prevNow = now; raf = requestAnimationFrame(loop); return }
+      lastDraw = now
+      const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now
       const t = Math.min(timeRef.current, lastT), f = result.frames[Math.min(result.frames.length - 1, Math.floor(t / 10))]
       if (++shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true // shadows refresh every third frame
       rift.update(f, t, camera.position)
@@ -86,6 +91,7 @@ export function Arena3D({ result, timeRef, topDown = false, effects = true }: { 
         place()
       } else controls.update()
       prevT = t
+      camKey.copy(camera.position).addScaledVector(controls.target, 0.37); camMoved = camKey.distanceToSquared(camPrev) > 1e-6; camPrev.copy(camKey)
 
       renderer.render(scene, camera)
 
