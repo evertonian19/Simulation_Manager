@@ -10,6 +10,7 @@ const Arena3D = lazy(() => import('../components/arena/Arena3D').then((m) => ({ 
 import { MatchIntro } from '../components/MatchIntro'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { PogReveal } from '../components/PogReveal'
+import { prepareChoreo } from '../components/arena/choreo'
 import { DRAGON_KEY, FLAT_ART } from '../components/monsters'
 import { Btn, Card, fmtDur, k } from '../components/ui'
 import { itemIcon, itemName } from '../engine/items'
@@ -79,6 +80,8 @@ export function MatchScreen() {
   const bc = useBcTheme()
   const [intro, setIntro] = useState(true)
   const [pog, setPog] = useState(false) // player-of-the-game reveal after the result banner
+  const [ready, setReady] = useState(false) // the walk of the game is built in a worker while the opening plays
+  useEffect(() => { let live = true; void prepareChoreo(result!).then(() => { if (live) setReady(true) }); return () => { live = false } }, [result])
   const [loading, setLoading] = useState(false) // the champion-card loading screen between the opening and the game
   const timeRef = useRef(0)
   const evPtr = useRef(0)
@@ -205,7 +208,7 @@ export function MatchScreen() {
         <div className="mh-panel">{[0, 1, 2, 3, 4].map((i) => <PlayerRow key={i} r={r} f={f} i={i} t={t} />)}</div>
         <div className="mh-center">
           <div className="mh-map">
-            <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} topDown={wide} effects={fx} /></Suspense>
+            {ready ? <Suspense fallback={<div style={{ height: 520 }} />}><Arena3D result={r} timeRef={timeRef} topDown={wide} effects={fx} /></Suspense> : <div style={{ height: 520, display: 'grid', placeItems: 'center', color: '#8190b8' }}>경기장 준비 중…</div>}
             <KillFeed r={r} t={t} speed={speed} />
           </div>
           {banner && (

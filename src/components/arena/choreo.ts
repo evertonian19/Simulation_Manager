@@ -59,12 +59,37 @@ function laneAt(lane: Lane, p: number, perp = 0): XY {
   return [c[0] - (dy / len) * perp, c[1] + (dx / len) * perp]
 }
 
+const wrap = (pos: Float32Array[], spots: Map<GameEvent, XY>): Choreo => ({ pos, length: pos[0].length / 2, spot: (e) => spots.get(e) ?? [e.x, e.y] })
+
 export function choreoOf(r: MatchResult): Choreo {
   const hit = cache.get(r); if (hit) return hit
-  const out = buildChoreo(r); cache.set(r, out); return out
+  const raw = buildChoreo(r), out = wrap(raw.pos, raw.spots); cache.set(r, out); return out
 }
 
-function buildChoreo(r: MatchResult): Choreo {
+/** The same build, run in a worker so the page keeps animating (the first build takes seconds). Resolves when `choreoOf(r)` is instant; falls back to the main thread without Worker support. */
+export function prepareChoreo(r: MatchResult): Promise<void> {
+  if (cache.has(r)) return Promise.resolve()
+  return new Promise((resolve) => {
+    const sync = () => { choreoOf(r); resolve() }
+    if (typeof Worker === 'undefined') { setTimeout(sync, 0); return }
+    try {
+      const w = new Worker(new URL('./choreoWorker.ts', import.meta.url), { type: 'module' })
+      w.onmessage = (m: MessageEvent<{ pos: Float32Array[]; spots: [number, number, number][] }>) => {
+        const spots = new Map<GameEvent, XY>(); for (const [i, x, y] of m.data.spots) spots.set(r.events[i], [x, y])
+        cache.set(r, wrap(m.data.pos, spots)); w.terminate(); resolve()
+      }
+      w.onerror = () => { w.terminate(); sync() }
+      w.postMessage(r)
+    } catch { sync() }
+  })
+}
+
+export function buildChoreoForWorker(r: MatchResult) {
+  const raw = buildChoreo(r), idx = new Map(r.events.map((e, i) => [e, i] as const))
+  return { pos: raw.pos, spots: [...raw.spots].map(([e, xy]) => [idx.get(e) as number, xy[0], xy[1]] as [number, number, number]) }
+}
+
+function buildChoreo(r: MatchResult): { pos: Float32Array[]; spots: Map<GameEvent, XY> } {
   // route planning dominates the cost and the same trips repeat (every pass, every player on the same lane): plan once per pair of 1/40-wide cells
   const memo = new Map<number, XY[]>(), Q = 40, cell = (p: XY) => Math.min(Q - 1, Math.max(0, Math.floor(p[0] * Q))) * Q + Math.min(Q - 1, Math.max(0, Math.floor(p[1] * Q)))
   const route = (a: XY, b: XY): XY[] => {
@@ -283,5 +308,5 @@ function buildChoreo(r: MatchResult): Choreo {
     const prev = pos
     where = (i, t) => { let k = Math.max(0, Math.min(T, Math.round(t))); const f = frameAt(k); if (k >= f.deadFrom[i] && k < f.respawnAt[i]) k = Math.max(0, Math.round(f.deadFrom[i]) - 2); return [prev[i][2 * k], prev[i][2 * k + 1]] }
   }
-  return { pos, length: T + 1, spot: (e) => spots.get(e) ?? [e.x, e.y] }
+  return { pos, spots }
 }
