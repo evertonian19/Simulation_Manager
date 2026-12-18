@@ -4,7 +4,8 @@ import { Inbox } from './screens/Inbox'
 import { Squad } from './screens/Squad'
 import { TeamSelect } from './screens/TeamSelect'
 import { useGame } from './store/gameStore'
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { StageTransition } from './components/StageTransition'
 import { audio, planningLayers } from './audio/audio'
 import { AudioToggle } from './components/AudioToggle'
 import { SHELL_SCREENS } from './store/gameStore'
@@ -56,8 +57,16 @@ export default function App() {
     if (screen === 'title') audio.setMusic('planning', planningLayers())
     else if (screen !== 'draft') audio.stopMusic()
   }, [screen])
+  // entering the match flow from the dashboard, and starting the game from the line-up, play the stage transition
+  const prev = useRef(screen)
+  const [trans, setTrans] = useState(0)
+  useEffect(() => {
+    const was = prev.current; prev.current = screen
+    if ((was === 'dashboard' && ['locker', 'sides', 'draft'].includes(screen)) || (was === 'draft' && screen === 'match')) setTrans((k) => k + 1)
+  }, [screen])
+  const endTrans = useCallback(() => setTrans(0), [])
   // the shell has its own audio control in the sidebar
-  return <ErrorBoundary><Suspense fallback={<div style={{ minHeight: '100vh', background: '#05070d' }} />}><Screens screen={screen} season={season} live={live ?? wrap} result={result} /></Suspense>{!SHELL_SCREENS.includes(screen) && <AudioToggle />}</ErrorBoundary>
+  return <ErrorBoundary>{trans > 0 && <StageTransition key={trans} blue={live?.blue} red={live?.red} onDone={endTrans} />}<Suspense fallback={<div style={{ minHeight: '100vh', background: '#05070d' }} />}><Screens screen={screen} season={season} live={live ?? wrap} result={result} /></Suspense>{!SHELL_SCREENS.includes(screen) && <AudioToggle />}</ErrorBoundary>
 }
 
 function Screens({ screen, season, live, result }: { screen: string; season: unknown; live: unknown; result: unknown }) {

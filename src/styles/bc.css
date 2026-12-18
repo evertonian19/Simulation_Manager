@@ -127,13 +127,8 @@ body:has(.bc) .fixed.bottom-4.right-4 { bottom: auto; top: 12px; right: 12px; }
 
 /* ---- entrance: a slow push-in on the backdrop, letterbox bars that open, the bottom bar rising, and a pointer parallax. transform/opacity only. ---- */
 .bc-enter .bc-bg { animation: bcPush 2.4s cubic-bezier(0.16, 0.8, 0.2, 1) both; translate: calc(var(--px, 0) * -7px) calc(var(--py, 0) * -4px); transition: translate 0.35s ease-out, scale 6s ease-out; }
-.bc-enter::before, .bc-enter::after { content: ''; position: fixed; left: 0; right: 0; height: 15vh; background: #02040a; z-index: 80; pointer-events: none; }
-.bc-enter::before { top: 0; animation: bcBarTop 1.5s 0.35s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
-.bc-enter::after { bottom: 0; animation: bcBarBottom 1.5s 0.35s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
 .bc-enter .bc-bottom { animation: bcRise 1s 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .bc-final .bc-bg { scale: 1.07; } /* the line-up swap: the camera eases back */
 @keyframes bcPush { from { scale: 1.2; opacity: 0; filter: brightness(0.4); } 30% { opacity: 1; } to { scale: 1; opacity: 1; filter: brightness(1); } }
-@keyframes bcBarTop { to { transform: translateY(-101%); } }
-@keyframes bcBarBottom { to { transform: translateY(101%); } }
 @keyframes bcRise { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .bc-enter .bc-bg, .bc-enter .bc-bottom { animation: none; translate: none; } .bc-enter::before, .bc-enter::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { .bc-enter .bc-bg, .bc-enter .bc-bottom { animation: none; translate: none; } }
