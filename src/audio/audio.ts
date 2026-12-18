@@ -20,6 +20,11 @@ export const SFX_FILE: Record<SfxName, string> = {
 }
 
 export interface Layer { file: string; vol: number; delay?: number }
+
+/** Optional replacement soundtrack: the person drops their own files into public/audio/cs/ (worlds-ban.ogg, worlds-pick.ogg, optionally worlds-final.ogg). Nothing is bundled or downloaded. */
+export const WORLDS_FILES = { ban: 'worlds-ban', pick: 'worlds-pick', final: 'worlds-final' } as const
+let worldsOn = false
+export const useWorldsSet = () => worldsOn
 const M = (n: string) => `music-cs-draft-${n}`
 const V1 = 0.185, V2 = 0.2775, V3 = 0.37 // the client's three intensity steps
 
@@ -31,6 +36,7 @@ const step = (done: number, t: [number, number, number]) => (done >= t[2] ? V3 :
 
 /** Ban phase: base layer (starts 1578 ms in) plus intensity layers 01/02 as bans are completed. */
 export function banLayers(done: number): Layer[] {
+  if (worldsOn) return [{ file: WORLDS_FILES.ban, vol: 0.4 }]
   const l: Layer[] = [{ file: M('ban-base-layer-01'), vol: 0.37, delay: 1578 }]
   const a = step(done, [1, 2, 3]), b = step(done, [2, 3, 4])
   if (a) l.push({ file: M('ban-intensity-layer-01'), vol: a })
@@ -40,13 +46,15 @@ export function banLayers(done: number): Layer[] {
 
 /** Pick phase: base layer plus intensity layers 01-04 that fade in as picks are completed (0..10). */
 export function pickLayers(done: number): Layer[] {
+  if (worldsOn) return [{ file: WORLDS_FILES.pick, vol: 0.4 }]
   const l: Layer[] = [{ file: M('pick-base-layer-01'), vol: 0.37 }]
   const T: [string, [number, number, number]][] = [['01', [1, 3, 5]], ['02', [2, 4, 6]], ['03', [4, 6, 7]], ['04', [6, 7, 8]]]
   for (const [n, t] of T) { const v = step(done, t); if (v) l.push({ file: M(`pick-intensity-layer-${n}`), vol: v }) }
   return l
 }
 
-const FINAL = M('finalization-60sec-01')
+const FINAL_DEFAULT = M('finalization-60sec-01')
+let worldsFinal = false // the person also supplied worlds-final.ogg
 const STORE = 'lck-manager-audio-v1'
 type Listener = () => void
 interface Playing { src: AudioBufferSourceNode; gain: GainNode }
@@ -62,6 +70,9 @@ class AudioManager {
   private listeners = new Set<Listener>()
   volume = 0.5
   muted = false
+  /** The person's choice of soundtrack, and whether their worlds-*.ogg files exist (null = not probed yet). */
+  bgm: 'default' | 'worlds' = 'default'
+  worldsFound: boolean | null = null
   /** null = nothing tried yet, true = a real file loaded, false = every attempt so far hit a missing file. */
   hasFiles: boolean | null = null
   /** Counters for tests/debugging. */
@@ -70,13 +81,13 @@ class AudioManager {
   constructor() {
     try {
       const raw = localStorage.getItem(STORE)
-      if (raw) { const s = JSON.parse(raw); this.volume = Number(s.volume ?? 0.5); this.muted = !!s.muted }
+      if (raw) { const s = JSON.parse(raw); this.volume = Number(s.volume ?? 0.5); this.muted = !!s.muted; this.bgm = s.bgm === 'worlds' ? 'worlds' : 'default' }
     } catch { /* storage unavailable */ }
   }
 
   subscribe(fn: Listener) { this.listeners.add(fn); return () => { this.listeners.delete(fn) } }
   private emit() { this.listeners.forEach((l) => l()) }
-  private save() { try { localStorage.setItem(STORE, JSON.stringify({ volume: this.volume, muted: this.muted })) } catch { /* ignore */ } }
+  private save() { try { localStorage.setItem(STORE, JSON.stringify({ volume: this.volume, muted: this.muted, bgm: this.bgm })) } catch { /* ignore */ } }
 
   /** Must be called from a user gesture (browser autoplay policy). Safe to call repeatedly. */
   unlock() {
@@ -94,6 +105,19 @@ class AudioManager {
     if (this.ctx.state === 'suspended') void this.ctx.resume()
     if (this.want && !this.playing.size) this.applyMusic()
   }
+
+  /** Looks for the person's own soundtrack files once; the dev server answers a missing file with index.html, so the content type decides. */
+  async probeWorlds() {
+    if (this.worldsFound !== null) return
+    try {
+      const r = await fetch(`${CS}${WORLDS_FILES.pick}.ogg`, { method: 'HEAD' }), ok = r.ok && (r.headers.get('content-type') ?? '').startsWith('audio')
+      this.worldsFound = ok
+      if (ok) { const f = await fetch(`${CS}${WORLDS_FILES.final}.ogg`, { method: 'HEAD' }); worldsFinal = f.ok && (f.headers.get('content-type') ?? '').startsWith('audio') }
+    } catch { this.worldsFound = false }
+    worldsOn = this.bgm === 'worlds' && this.worldsFound === true
+    this.emit()
+  }
+  setBgm(b: 'default' | 'worlds') { this.bgm = b; worldsOn = b === 'worlds' && this.worldsFound === true; this.save(); this.emit() }
 
   setVolume(v: number) { this.volume = Math.max(0, Math.min(1, v)); this.applyGain(); this.save(); this.emit() }
   setMuted(m: boolean) { this.muted = m; this.applyGain(); this.save(); this.emit() }
@@ -152,7 +176,7 @@ class AudioManager {
         const target = now.layers.find((x) => x.file === l.file)
         if (!target) return
         const g = ctx.createGain(); g.gain.value = 0
-        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = l.file !== FINAL
+        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = l.file !== FINAL_DEFAULT && l.file !== WORLDS_FILES.final
         src.connect(g).connect(bus)
         const at = ctx.currentTime, empty = this.playing.size === 0
         if (empty) this.masterStart = at + (l.delay ?? 0) / 1000
@@ -166,7 +190,7 @@ class AudioManager {
   }
   /** Finalization (line-up) music plays once; the client starts it at 60 minus the time remaining, so a short offset is normal. */
   playFinalization(offset = 0) {
-    this.setMusic('finalization', [{ file: FINAL, vol: 0.37 }])
+    this.setMusic('finalization', [{ file: worldsOn && worldsFinal ? WORLDS_FILES.final : FINAL_DEFAULT, vol: 0.37 }])
     void offset
   }
   private duck(seconds: number) {

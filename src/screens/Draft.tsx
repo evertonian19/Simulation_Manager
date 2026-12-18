@@ -410,10 +410,12 @@ export function DraftScreen() {
   const series = allSeries(season!.cal).find((x) => x.id === live!.seriesId)
   const wins = (t: string) => live!.games.filter((g) => g.winner === t).length
   const need = Math.ceil((series?.bestOf ?? 3) / 2)
+  // the backdrop drifts a few pixels against the pointer (CSS variables only: no re-render)
+  const onParallax = useCallback((e: React.MouseEvent<HTMLDivElement>) => { const el = e.currentTarget; el.style.setProperty('--px', String((e.clientX / window.innerWidth - 0.5) * 2)); el.style.setProperty('--py', String((e.clientY / window.innerHeight - 0.5) * 2)) }, [])
   const pickerOpen = !done && swapFrom === null && !finalizing // stays up on the opponent's turns too (tiles disabled), so the screen is never empty
 
   return (
-    <div className="lol cs bc" data-bc={bc.theme}>
+    <div className={`lol cs bc bc-enter ${finalizing ? 'bc-final' : ''}`} data-bc={bc.theme} onMouseMove={onParallax}>
       <div className="bc-bg">{bgChamp ? <img key={bgChamp} src={centeredArt(bgChamp)} alt="" onError={(e) => { const im = e.currentTarget; const c = CHAMP_BY_ID[bgChamp]; if (c && im.src !== c.splash) im.src = c.splash }} /> : null}</div>
       {fx?.kind === 'pick' && <div key={`f${fx.key}`} className="fx-flash" />}
       {fx?.kind === 'ban' && (<><div key={`b${fx.key}`} className="fx-flash ban" /><BanReveal key={`r${fx.key}`} fx={fx} /></>)}
