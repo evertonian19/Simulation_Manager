@@ -402,6 +402,10 @@ export function DraftScreen() {
     : banPhase ? (sel ? '챔피언 금지' : '금지할 챔피언을 선택')
     : (sel ? '선택 확정' : '챔피언을 선택')
 
+  // the backdrop drifts a few pixels against the pointer (CSS variables only: no re-render)
+  // hooks must stay above the early return below, or the draft end ("fewer hooks than expected") crashes the screen
+  const onParallax = useCallback((e: React.MouseEvent<HTMLDivElement>) => { const el = e.currentTarget; el.style.setProperty('--px', String((e.clientX / window.innerWidth - 0.5) * 2)); el.style.setProperty('--py', String((e.clientY / window.innerHeight - 0.5) * 2)) }, [])
+
   if (ready && preview) {
     const wins = (t: string) => live!.games.filter((g) => g.winner === t).length
     return <div className="lol"><Lineup blueId={live!.blue} redId={live!.red} d={d} preview={preview} wins={[wins(live!.blue), wins(live!.red)]} patchId={patch.id} onStart={start} /></div>
@@ -410,8 +414,6 @@ export function DraftScreen() {
   const series = allSeries(season!.cal).find((x) => x.id === live!.seriesId)
   const wins = (t: string) => live!.games.filter((g) => g.winner === t).length
   const need = Math.ceil((series?.bestOf ?? 3) / 2)
-  // the backdrop drifts a few pixels against the pointer (CSS variables only: no re-render)
-  const onParallax = useCallback((e: React.MouseEvent<HTMLDivElement>) => { const el = e.currentTarget; el.style.setProperty('--px', String((e.clientX / window.innerWidth - 0.5) * 2)); el.style.setProperty('--py', String((e.clientY / window.innerHeight - 0.5) * 2)) }, [])
   const pickerOpen = !done && swapFrom === null && !finalizing // stays up on the opponent's turns too (tiles disabled), so the screen is never empty
 
   return (
